@@ -157,7 +157,8 @@ class SafeBoardService : InputMethodService() {
         view.strip.listener = strip
         view.listener = frame
         view.setOnApplyWindowInsetsListener { _, insets ->
-            view.setBottomInset(if (Build.VERSION.SDK_INT >= 30) insets.getInsets(WindowInsets.Type.navigationBars()).bottom else 0)
+            // Includes the "caption bar" in which Android draws its hide and switch buttons with gesture navigation.
+            view.setBottomInset(if (Build.VERSION.SDK_INT >= 30) insets.getInsets(WindowInsets.Type.systemBars()).bottom else 0)
             insets
         }
         view.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ -> if (right - left != oldRight - oldLeft) view.post { if (root === view) render() } }
