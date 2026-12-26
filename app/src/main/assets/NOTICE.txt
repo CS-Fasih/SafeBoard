@@ -1,0 +1,19 @@
+SafeBoard's code is licensed under the GNU General Public License, version 3.
+
+The language packs are statistics (word lists and word sequence probabilities) computed from open data. They contain no original texts and are available under CC BY-SA 4.0:
+
+• Word lists from the Android Open Source Project (LatinIME), Apache License 2.0
+• wordfreq by Robyn Speer, CC BY-SA 4.0
+• OpenSubtitles 2018 from OPUS (P. Lison and J. Tiedemann, 2016), based on data from opensubtitles.org
+• Webis-TLDR-17 corpus (M. Völske et al., 2017), CC BY 4.0
+• FineWeb 2 by Hugging Face, ODC-By 1.0
+• Roman-Urdu-Parl (M. Alam and S. ul Hussain), Apache License 2.0
+• RomanUrdu NLP Sentiment Corpus, Apache License 2.0
+
+Emoji data: Unicode emoji and CLDR annotations, Copyright © Unicode, Inc., Unicode License v3.
+
+Icons: Material Icons by Google, Apache License 2.0.
+
+Libraries: AndroidX, Jetpack Compose and Kotlin, Apache License 2.0.
+
+Glide typing was tuned with the swipe data set by FUTO (swipe.futo.org), MIT License. The data set itself is not part of the app.

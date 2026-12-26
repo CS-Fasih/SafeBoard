@@ -1,0 +1,40 @@
+SafeBoard is a fast, smart keyboard that keeps everything you type on your phone. It has no internet permission, so it cannot send your words anywhere. There is no account, no ads and no tracking, and the source code is open for anyone to check.
+
+SMART TYPING
+• Word suggestions and next-word predictions that understand the sentence
+• Autocorrect that considers exactly where your finger landed
+• Learns your names, slang and phrases on the phone, and forgets them when you ask
+• Emoji suggestions as you type
+• Fixes missing spaces, swapped letters and missing apostrophes
+• Backspace brings back what you typed
+
+GLIDE TYPING
+• Slide from letter to letter to write whole words
+• Slide along the space bar to move the cursor
+• Slide left from delete to remove words
+
+29 LANGUAGES
+English, Urdu, Roman Urdu, Hindi, Bengali, Arabic, Persian, Spanish, French, German, Italian, Portuguese, Dutch, Russian, Ukrainian, Turkish, Polish, Indonesian, Malay, Filipino, Swedish, Danish, Norwegian, Finnish, Czech, Romanian, Hungarian, Greek and Hebrew. Mix languages with the same alphabet without switching.
+
+MADE TO FIT YOU
+• Colour themes, automatic colours from your wallpaper, or your own photo
+• Number row, key borders, adjustable height
+• One-handed mode and floating keyboard
+• Vibration, sound and pop-ups the way you like them
+
+TOOLS
+• Over 1,900 emoji with search and skin tones, plus emoticons
+• Clipboard history with pinned clips (off until you turn it on)
+• Text editing panel with arrow keys and selection
+• Personal dictionary with shortcuts, import and export
+• Spell checker for other apps
+• Offline voice typing, on phones with on-device speech recognition
+
+PRIVATE BY DESIGN
+• No internet permission: Android itself blocks every connection
+• Nothing is learned from password fields or private browsing tabs
+• Incognito mode whenever you want it
+• Your words are left out of cloud backups
+• Free and open source (GPL v3)
+
+Android shows a standard warning when you turn on any keyboard. With SafeBoard you can check for yourself: the app has no network access and its code is public at github.com/CS-Fasih/SafeBoard

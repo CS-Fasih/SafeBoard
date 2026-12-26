@@ -1,0 +1,18 @@
+.gradle/
+build/
+.kotlin/
+.idea/
+*.iml
+local.properties
+captures/
+
+# Signing material must never be committed
+*.jks
+*.keystore
+keystore.properties
+/signing/
+
+# Built artifacts are published as releases, not committed
+*.apk
+*.aab
+/dist/
