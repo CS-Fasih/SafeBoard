@@ -31,6 +31,8 @@ class ClipboardStore(private val context: Context, private val prefs: Prefs) {
     fun stop() = manager.removePrimaryClipChangedListener(listener)
 
     private fun capture() {
+        // Do not even look at the clipboard unless a feature that needs it is on.
+        if (!prefs.clipboardHistory && !prefs.clipboardSuggestion) return
         val clip = try { manager.primaryClip } catch (e: SecurityException) { null } ?: return
         if (clip.itemCount == 0) return
         val sensitive = clip.description.extras?.let {

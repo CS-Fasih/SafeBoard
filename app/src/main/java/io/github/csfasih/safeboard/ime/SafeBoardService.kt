@@ -262,6 +262,7 @@ class SafeBoardService : InputMethodService() {
     override fun onStartInputView(attribute: EditorInfo, restarting: Boolean) {
         super.onStartInputView(attribute, restarting)
         if (!restarting) closePanels()
+        host.wake()
         applySettings()
         shiftByUser = false
         if (shift != ShiftState.LOCKED || !restarting) shift = ShiftState.OFF

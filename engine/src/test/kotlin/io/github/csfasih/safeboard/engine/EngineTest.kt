@@ -77,6 +77,12 @@ class EngineTest {
         assertNull("a valid word stays", e.type("how").autocorrect)
     }
 
+    @Test fun deliberateAccentsAreRespected() {
+        assertNull(engine().type("thé").autocorrect)
+        assertEquals("über", engine().type("ubet").autocorrect?.text)
+        assertEquals("über", engine().type("übet").autocorrect?.text)
+    }
+
     @Test fun capitalsCarryOver() {
         assertEquals("THE", SuggestEngine.matchCase("TEH", "the"))
         assertEquals("The", SuggestEngine.matchCase("Teh", "the"))

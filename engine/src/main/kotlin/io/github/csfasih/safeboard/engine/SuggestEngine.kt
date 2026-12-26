@@ -256,7 +256,9 @@ class SuggestEngine(val history: UserHistory, val tuning: Tuning = Tuning()) {
         } else if (fixed != null && !known) {
             correction = Scored(matchCase(text, fixed), Float.MAX_VALUE, Float.MAX_VALUE, SuggestionKind.CORRECTION, false)
         } else if (isCorrectable(text)) {
-            val best = pool.values.maxByOrNull { it.finishScore }
+            // Letters picked from a long-press menu are there on purpose.
+            val chosen = text.lowercase().filter { c -> c.code >= 0x80 && !Tokenizer.isApostrophe(c) && (geometry.keyFor(c)?.layer ?: 1) != 0 }
+            val best = pool.values.filter { c -> chosen.all { it in c.text.lowercase() } }.maxByOrNull { it.finishScore }
             if (best != null) {
                 val onlyDetails = best.sameLetters
                 // A capital in the middle of a sentence marks a name.

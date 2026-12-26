@@ -4,13 +4,10 @@ import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.hasScrollToNodeAction
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollToNode
 import io.github.csfasih.safeboard.settings.SettingsActivity
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -58,10 +55,11 @@ class SettingsTest {
         assertTrue(prefs.numberRow)
     }
 
+    // Tall enough to show every entry, because scrolling would wait for the clock that is held here.
+    @Config(qualifiers = "w411dp-h1500dp-xhdpi")
     @Test fun lowerScreens() {
         for (title in listOf("Text correction", "Glide typing", "Dictionary", "Clipboard", "Toolbar", "Privacy", "About")) {
             compose.mainClock.autoAdvance = false
-            compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(title))
             open(title)
             shoot(title.lowercase().replace(' ', '_'))
             compose.onNodeWithContentDescription("Back").performClick()

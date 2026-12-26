@@ -90,7 +90,6 @@
     <string name="voice_tap_to_stop">Speech is recognised on this phone only. Tap to stop.</string>
 
     <!-- Language picker -->
-    <string name="language_picker">Choose a language</string>
     <string name="other_keyboards">Other keyboards</string>
     <string name="language_settings">Language settings</string>
 </resources>

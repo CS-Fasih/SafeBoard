@@ -246,18 +246,30 @@ class KeyboardView(context: Context, private val popups: PopupLayer) : View(cont
         var from = n - 1
         while (from > 0 && now - g.t[from - 1] < TRAIL_MS) from--
         trailPaint.color = theme.trail
-        // The tail gets thinner and fades out.
-        for (i in maxOf(1, from) until n) {
-            val age = ((now - g.t[i]).toFloat() / TRAIL_MS).coerceIn(0f, 1f)
-            trailPaint.alpha = (200 * (1 - age)).toInt()
-            trailPaint.strokeWidth = dp(7f) * (1 - 0.7f * age)
-            trail.rewind()
-            trail.moveTo(g.x[i - 1], g.y[i - 1])
-            trail.lineTo(g.x[i], g.y[i])
-            canvas.drawPath(trail, trailPaint)
+        if (n - from > 1) {
+            // A few connected pieces, each thinner and fainter towards the tail. Single segments would
+            // overlap at their ends and look dashed.
+            var i = from
+            while (i < n - 1) {
+                val piece = pieceOf(now - g.t[i + 1])
+                var end = i + 1
+                while (end < n - 1 && pieceOf(now - g.t[end + 1]) == piece) end++
+                val strength = 1 - (piece + 0.5f) / TRAIL_PIECES
+                trail.rewind()
+                trail.moveTo(if (i == from) g.x[i] else (g.x[i - 1] + g.x[i]) / 2, if (i == from) g.y[i] else (g.y[i - 1] + g.y[i]) / 2)
+                for (k in i until end) trail.quadTo(g.x[k], g.y[k], (g.x[k] + g.x[k + 1]) / 2, (g.y[k] + g.y[k + 1]) / 2)
+                if (end == n - 1) trail.lineTo(g.x[end], g.y[end])
+                trailPaint.alpha = (215 * strength).toInt()
+                trailPaint.strokeWidth = dp(7.5f) * (0.35f + 0.65f * strength)
+                trailPaint.strokeCap = if (end == n - 1) Paint.Cap.ROUND else Paint.Cap.BUTT
+                canvas.drawPath(trail, trailPaint)
+                i = end
+            }
         }
         postInvalidateOnAnimation()
     }
+
+    private fun pieceOf(age: Long) = (age * TRAIL_PIECES / TRAIL_MS).toInt().coerceIn(0, TRAIL_PIECES - 1)
 
     // ---- Touch --------------------------------------------------------------------------------------
 
@@ -539,7 +551,8 @@ class KeyboardView(context: Context, private val popups: PopupLayer) : View(cont
     override fun dispatchHoverEvent(event: MotionEvent): Boolean = accessibility.dispatchHoverEvent(event) || super.dispatchHoverEvent(event)
 
     private companion object {
-        const val TRAIL_MS = 260L
+        const val TRAIL_MS = 320L
+        const val TRAIL_PIECES = 6
         val REGULAR: Typeface = Typeface.create("sans-serif", Typeface.NORMAL)
         val MEDIUM: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     }

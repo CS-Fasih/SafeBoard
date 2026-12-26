@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -391,14 +392,13 @@ internal fun DictionaryScreen(back: () -> Unit) {
 @Composable
 internal fun ToolbarScreen(back: () -> Unit) {
     val prefs = rememberPrefs()
-    val context = LocalContext.current
     val current = prefs.toolbar
     SettingsPage("Toolbar", back) {
         item {
             Group("Shown above the keys") {
                 current.forEachIndexed { i, id ->
                     val tool = Tools[id] ?: return@forEachIndexed
-                    Entry(context.getString(tool.title), icon = tool.icon, trailing = {
+                    Entry(stringResource(tool.title), icon = tool.icon, trailing = {
                         Row {
                             if (i > 0) IconButton({ prefs.toolbar = current.toMutableList().also { it.removeAt(i); it.add(i - 1, id) } }) { Icon(painterResource(R.drawable.ic_keyboard_arrow_up), "Move up") }
                             IconButton({ prefs.toolbar = current - id }) { Icon(painterResource(R.drawable.ic_close), "Remove") }
@@ -410,7 +410,7 @@ internal fun ToolbarScreen(back: () -> Unit) {
         val rest = Tools.all.filter { it.id !in current }
         if (rest.isNotEmpty()) item {
             Group("More tools") {
-                for (tool in rest) Entry(context.getString(tool.title), icon = tool.icon, enabled = current.size < 7, onClick = { prefs.toolbar = current + tool.id }, trailing = { Icon(painterResource(R.drawable.ic_add), "Add") })
+                for (tool in rest) Entry(stringResource(tool.title), icon = tool.icon, enabled = current.size < 7, onClick = { prefs.toolbar = current + tool.id }, trailing = { Icon(painterResource(R.drawable.ic_add), "Add") })
             }
         }
         item { Note("Up to seven tools fit. All of them are always available from the grid button.") }
@@ -430,7 +430,7 @@ internal fun PrivacyScreen(back: () -> Unit) {
             Group {
                 Entry("No internet access", "SafeBoard does not ask for the internet permission, so Android blocks every connection. You can check this under App info › Permissions.", R.drawable.ic_shield)
                 Entry("Everything stays on this phone", "Learned words, your dictionary and clips are stored in the app's private folder. They are left out of cloud backups.", R.drawable.ic_keyboard)
-                Entry("Passwords are never learned", "Password fields and private browsing tabs turn learning and suggestions off.", R.drawable.ic_visibility_off)
+                Entry("Passwords are never learned", "Nothing is learned from password fields or private browsing tabs, and password fields show no suggestions.", R.drawable.ic_visibility_off)
             }
         }
         item {

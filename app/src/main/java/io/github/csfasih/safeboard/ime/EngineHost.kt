@@ -20,6 +20,8 @@ import io.github.csfasih.safeboard.engine.Suggestions
 import io.github.csfasih.safeboard.engine.UserHistory
 import java.io.File
 import java.io.FileInputStream
+import java.io.FileNotFoundException
+import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
 import java.util.concurrent.Callable
 import java.util.concurrent.CountDownLatch
@@ -46,9 +48,8 @@ class EngineHost(private val context: Context) {
     private val engine = SuggestEngine(history)
     private val packs = HashMap<String, LanguagePack>()
     private val request = AtomicInteger()
-    private var historyLoaded = false
+    @Volatile private var historyLoaded = false
     private var savedVersion = 0L
-    private var historyUsable = true
 
     @Volatile var listener: Listener? = null
 
@@ -72,10 +73,13 @@ class EngineHost(private val context: Context) {
         engine.setPersonalDictionary(personal.words(), personal.shortcuts())
     }
 
+    /** Called whenever the keyboard opens; loads learned words once the phone has been unlocked. */
+    fun wake() { if (!historyLoaded) post(::loadHistory) }
+
     private val saver = Runnable { saveNow() }
 
     private fun saveNow() {
-        if (!historyLoaded || !historyUsable || history.version == savedVersion) return
+        if (!historyLoaded || history.version == savedVersion) return
         try {
             val temp = File(historyFile.path + ".tmp")
             temp.outputStream().use { history.save(it); it.fd.sync() }
@@ -94,15 +98,21 @@ class EngineHost(private val context: Context) {
 
     private fun pack(language: Language): LanguagePack? = packs.getOrPut(language.tag) {
         try {
-            context.assets.openFd(language.packAsset).use { fd ->
-                FileInputStream(fd.fileDescriptor).use { stream ->
-                    LanguagePack.open(stream.channel.map(FileChannel.MapMode.READ_ONLY, fd.startOffset, fd.declaredLength))
-                }
-            }
+            LanguagePack.open(openAsset(language.packAsset))
         } catch (e: Exception) {
             Log.e(TAG, "No language pack for ${language.tag}", e)
             return null
         }
+    }
+
+    /** Maps the asset straight from the APK, or copies it if a repackaged APK has compressed it. */
+    private fun openAsset(name: String): ByteBuffer = try {
+        context.assets.openFd(name).use { fd ->
+            FileInputStream(fd.fileDescriptor).use { it.channel.map(FileChannel.MapMode.READ_ONLY, fd.startOffset, fd.declaredLength) }
+        }
+    } catch (e: FileNotFoundException) {
+        val bytes = context.assets.open(name).use { it.readBytes() }
+        ByteBuffer.allocateDirect(bytes.size).apply { put(bytes); flip() }
     }
 
     /** Switches to [languages], the first being the one shown on the space bar. */
@@ -216,12 +226,18 @@ class EngineHost(private val context: Context) {
         main.post(done)
     }
 
-    /** Spell checker access: null when the word is fine, otherwise corrections. */
-    fun check(textBefore: String, word: String): List<String>? = ask(1500) {
+    /** The spell checker gets its own engine, so that it never changes what the keyboard is doing. */
+    private val checker by lazy(LazyThreadSafetyMode.NONE) { SuggestEngine(history) }
+
+    fun setCheckerLanguages(languages: List<Language>) = post {
         loadHistory()
-        val r = engine.suggest(engine.contextOf(textBefore), word.map { Press(it) }, word, options)
-        if (r.typedKnown) emptyList() else r.items.take(5).map { it.text }
-    }?.let { list -> list.ifEmpty { null } }
+        checker.setLanguages(languages.mapNotNull { packs[it.tag] ?: pack(it) })
+    }
+
+    /** Corrections for [word], or null if there is nothing wrong with it. */
+    fun check(word: String): List<String>? = ask(1500) {
+        if (checker.isKnown(word)) null else checker.suggest(checker.contextOf(""), word.map { Press(it) }, word, options).items.take(5).map { it.text }
+    }
 
     private companion object {
         const val TAG = "SafeBoard"

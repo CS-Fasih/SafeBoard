@@ -30,7 +30,7 @@ import java.io.File
 /** Draws the keyboard in many configurations. Pictures end up in `app/build/screenshots`. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w411dp-h891dp-xhdpi", application = Application::class)
+@Config(sdk = [35], qualifiers = "w411dp-h891dp-xxhdpi", application = Application::class)
 class ScreenshotTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val prefs = Prefs(context)
@@ -54,7 +54,7 @@ class ScreenshotTest {
         keyboard.show(KeyboardBuilder.build(config, Languages[tag], m), t, shift, R.drawable.ic_keyboard_return, null, Languages[tag].name)
     }
 
-    private fun shoot(view: View, name: String, height: Int = View.MeasureSpec.makeMeasureSpec(2000, View.MeasureSpec.AT_MOST)) {
+    private fun shoot(view: View, name: String, height: Int = View.MeasureSpec.makeMeasureSpec(3000, View.MeasureSpec.AT_MOST)) {
         view.measure(View.MeasureSpec.makeMeasureSpec(context.resources.displayMetrics.widthPixels, View.MeasureSpec.EXACTLY), height)
         view.layout(0, 0, view.measuredWidth, view.measuredHeight)
         val bitmap = Bitmap.createBitmap(view.measuredWidth, view.measuredHeight, Bitmap.Config.ARGB_8888)
@@ -78,6 +78,65 @@ class ScreenshotTest {
         r.strip.toolIds = Prefs.DEFAULT_TOOLBAR
         r.strip.showTools()
         shoot(r, "en_flat_numbers_caps")
+    }
+
+    /** Keyboard states used in the store pictures, see `play-store/build_graphics.py`. */
+    @Test fun store() {
+        val (a, light) = root("light")
+        a.keys(light, "en")
+        a.strip.showWords(words("morning", "at", "🌅"))
+        shoot(a, "store_typing")
+
+        val (b, teal) = root("teal_light")
+        b.keys(teal, "en")
+        b.strip.showWords(words("weekend", "weekends", "week"))
+        shoot(b, "store_glide_base")
+        swipe(b, "wekend")
+        shoot(b, "store_glide")
+
+        val (c, purple) = root("purple_dark")
+        c.keys(purple, "ur", layout = "urdu_phonetic")
+        c.strip.showWords(words("ہیں", "ہو", "کریں"))
+        shoot(c, "store_urdu")
+
+        val (d, dark) = root("dark")
+        d.keys(dark, "en")
+        d.strip.showWords(words("hai", "hain", "😊"))
+        shoot(d, "store_roman")
+
+        val (e, pink) = root("pink_light")
+        e.keys(pink, "en")
+        e.openPanel(EmojiPanel(context, prefs, pink, object : EmojiPanel.Listener {
+            override fun onEmoji(text: String) = Unit
+            override fun onEmojiSearch() = Unit
+            override fun onEmojiClose() = Unit
+            override fun onEmojiDelete() = Unit
+        }), coverStrip = true)
+        shoot(e, "store_emoji")
+    }
+
+    /** Draws a finger's path through the letters of [word] without lifting it. */
+    private fun swipe(root: InputRoot, word: String) {
+        val view = root.keyboard
+        val points = word.map { c -> view.keyboard!!.keys.first { it.label == c.toString() }.bounds.let { it.centerX() to it.centerY() } }
+        // A finger cuts corners, so follow a smooth curve through the letters.
+        val path = ArrayList<Pair<Float, Float>>()
+        for (i in 0 until points.size - 1) for (k in 0 until 24) {
+            val f = k / 24f
+            fun spline(at: (Pair<Float, Float>) -> Float): Float {
+                val (a, b, c, d) = listOf(points[maxOf(0, i - 1)], points[i], points[i + 1], points[minOf(points.size - 1, i + 2)]).map(at)
+                return b + 0.5f * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a)))
+            }
+            path.add(spline { it.first } to spline { it.second })
+        }
+        path.add(points.last())
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(1000))
+        val now = android.os.SystemClock.uptimeMillis()
+        val start = now - 300
+        path.forEachIndexed { i, (x, y) ->
+            val action = if (i == 0) android.view.MotionEvent.ACTION_DOWN else android.view.MotionEvent.ACTION_MOVE
+            view.onTouchEvent(android.view.MotionEvent.obtain(start, start + 300L * i / path.size, action, x, y, 0))
+        }
     }
 
     @Test fun languages() {

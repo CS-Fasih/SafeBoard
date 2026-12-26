@@ -63,6 +63,8 @@ class InputRoot(context: Context) : FrameLayout(context) {
 
     init {
         clipChildren = false
+        // Keys and offsets are positioned by hand, so right-to-left system languages must not mirror them.
+        layoutDirection = LAYOUT_DIRECTION_LTR
         content.addView(keyboard, frame(MATCH, WRAP))
         content.addView(panel, frame(MATCH, MATCH))
         panel.visibility = GONE

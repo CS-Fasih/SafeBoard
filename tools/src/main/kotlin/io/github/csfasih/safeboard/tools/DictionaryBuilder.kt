@@ -143,6 +143,9 @@ internal class DictionaryBuilder(private val o: BuildOptions) {
     private class CaseCounts {
         val inner = HashMap<String, Int>()
         val initial = HashMap<String, Int>()
+
+        /** Contractions such as `c'est`, which the model stores as two words. */
+        val contracted = HashMap<String, Int>()
     }
 
     private fun usable(word: String): Boolean {
@@ -179,6 +182,7 @@ internal class DictionaryBuilder(private val o: BuildOptions) {
         val parts = scan({ CaseCounts() }) { w, tokens, startsSentence ->
             var atStart = true
             for ((i, t) in tokens.withIndex()) {
+                if (elision && i > 0 && tokens[i - 1].endsWith('\'')) w.contracted.merge((tokens[i - 1] + t).lowercase(), 1, Int::plus)
                 if (t == Tokenizer.BOUNDARY || t == Tokenizer.UNKNOWN) { atStart = t == Tokenizer.BOUNDARY; continue }
                 val initial = atStart && (i > 0 || startsSentence)
                 (if (initial) w.initial else w.inner).merge(t, 1, Int::plus)
@@ -289,13 +293,25 @@ internal class DictionaryBuilder(private val o: BuildOptions) {
             .sortedByDescending { it.second }.take(o.maxWords)
         log("vocabulary ${flat.size}: ${flat.take(12).joinToString(" ") { it.first }} … ${flat.takeLast(8).joinToString(" ") { it.first }}")
         val words = flat.map { it.first }
-        // Elided forms typed without the apostrophe ("cest") should find "c'est".
+        if (elision) addContractions(merge(parts.map { it.contracted }), counts, corrections)
         return Vocabulary(
             words, LongArray(flat.size) { flat[it].third.toLong() }, total,
             BooleanArray(flat.size) { words[it].lowercase() in offensive },
-            corrections.filterValues { v -> v.split(' ').all { it.lowercase() in counts || it.length <= 2 } },
+            corrections.filterValues { v -> '\'' in v || v.split(' ').all { it.lowercase() in counts || it.length <= 2 } },
             frequencies, extraLower,
         )
+    }
+
+    /** Lets people type "cest" and "jai" for "c'est" and "j'ai", unless that spells another word. */
+    private fun addContractions(contracted: Map<String, Int>, counts: Map<String, Long>, corrections: MutableMap<String, String>) {
+        val byKey = HashMap<String, Long>()
+        for ((w, c) in counts) byKey.merge(Folding.fold(w), c, Long::plus)
+        for ((form, count) in contracted.entries.sortedByDescending { it.value }.take(3000)) {
+            val key = Folding.fold(form)
+            if (key.length < 3 || form.any { !it.isLetter() && it != '\'' } || (byKey[key] ?: 0L) * 3 > count) continue
+            corrections.putIfAbsent(key, form)
+            corrections.putIfAbsent(form.replace("'", ""), form)
+        }
     }
 
     private fun merge(maps: List<HashMap<String, Int>>): Map<String, Int> {

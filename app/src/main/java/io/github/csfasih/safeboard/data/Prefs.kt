@@ -98,8 +98,6 @@ class Prefs(context: Context) {
     fun emojiVariant(base: String): String? = store.getString("tone_$base", null)
     fun setEmojiVariant(base: String, variant: String) = store.edit { putString("tone_$base", variant) }
 
-    var setupDone by bool("setupDone", false)
-
     private inline fun SharedPreferences.edit(block: SharedPreferences.Editor.() -> Unit) = edit().apply(block).apply()
 
     private fun bool(key: String, default: Boolean) = object : ReadWriteProperty<Prefs, Boolean> {
