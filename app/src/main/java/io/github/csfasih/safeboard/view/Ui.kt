@@ -69,10 +69,12 @@ internal fun frame(width: Int, height: Int, gravity: Int = Gravity.NO_GRAVITY) =
 
 /** Movement of panels and buttons. Letter keys never animate, they have to feel immediate. */
 internal object Motion {
-    const val QUICK = 120L
-    const val ENTER = 220L
-    val decelerate = android.view.animation.PathInterpolator(0.05f, 0.7f, 0.1f, 1f)
-    val accelerate = android.view.animation.PathInterpolator(0.3f, 0f, 0.8f, 0.15f)
+    const val QUICK = 160L
+    const val ENTER = 280L
+    const val LEAVE = 110L
+
+    /** Starts softly and settles slowly, so the eye can follow it. */
+    val decelerate = android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f)
 }
 
 /** Fades in while sliding from the given offset. */
@@ -83,6 +85,13 @@ internal fun View.enter(x: Float = 0f, y: Float = 0f, duration: Long = Motion.EN
     translationX = dp(x).toFloat()
     translationY = dp(y).toFloat()
     animate().alpha(1f).translationX(0f).translationY(0f).setDuration(duration).setInterpolator(Motion.decelerate).withEndAction(null).start()
+}
+
+/** Fades out, then makes room. */
+internal fun View.leave() {
+    animate().cancel()
+    if (!isAttachedToWindow || visibility != View.VISIBLE) { visibility = View.GONE; alpha = 1f; return }
+    animate().alpha(0f).setDuration(Motion.LEAVE).setInterpolator(Motion.decelerate).withEndAction { visibility = View.GONE; alpha = 1f }.start()
 }
 
 /** Shrinks slightly while pressed. */

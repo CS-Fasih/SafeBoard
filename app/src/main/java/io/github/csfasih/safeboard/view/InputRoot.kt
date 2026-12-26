@@ -65,7 +65,7 @@ class InputRoot(context: Context) : FrameLayout(context) {
         clipChildren = false
         // Keys and offsets are positioned by hand, so right-to-left system languages must not mirror them.
         layoutDirection = LAYOUT_DIRECTION_LTR
-        content.addView(keyboard, frame(MATCH, WRAP))
+        content.addView(keyboard, frame(MATCH, WRAP, Gravity.BOTTOM))
         content.addView(panel, frame(MATCH, MATCH))
         panel.visibility = GONE
         header.visibility = GONE
@@ -172,9 +172,10 @@ class InputRoot(context: Context) : FrameLayout(context) {
         panel.addView(view, frame(MATCH, MATCH))
         panel.layoutParams = frame(MATCH, height + if (coverStrip) stripHeight else 0)
         strip.visibility = if (coverStrip) GONE else VISIBLE
-        keyboard.visibility = GONE
+        keyboard.leave()
+        panel.isClickable = true
         panel.visibility = VISIBLE
-        view.enter(y = 18f)
+        view.enter(y = 24f)
     }
 
     fun closePanel() {
@@ -182,7 +183,7 @@ class InputRoot(context: Context) : FrameLayout(context) {
         panel.removeAllViews()
         panel.visibility = GONE
         if (wasOpen) {
-            keyboard.enter(duration = Motion.QUICK)
+            keyboard.enter()
             if (strip.visibility != VISIBLE) strip.enter(duration = Motion.QUICK)
         }
         strip.visibility = VISIBLE

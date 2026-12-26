@@ -81,7 +81,7 @@ class SettingsActivity : ComponentActivity() {
 /** Pages move a short way sideways while they cross-fade, the way Android's own settings do. */
 internal object Transitions {
     private const val TIME = 380
-    val emphasized = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
+    val emphasized = CubicBezierEasing(0.2f, 0f, 0f, 1f)
     private fun distance(width: Int) = width / 9
 
     @Suppress("UNUSED_PARAMETER")
