@@ -61,7 +61,7 @@ class RecentImages(private val context: Context, private val prefs: Prefs) {
         watching = false
     }
 
-    fun current(): Item? = item?.takeIf { it.key != dismissed && System.currentTimeMillis() - it.time < FRESH_MS && !prefs.incognito }
+    fun current(): Item? = item?.takeIf { it.key != dismissed && System.currentTimeMillis() - it.time < FRESH_MS && !prefs.incognito && (!it.screenshot || prefs.screenshots) }
     fun dismiss() { item?.let { dismissed = it.key } }
 
     private fun look() = worker.execute {

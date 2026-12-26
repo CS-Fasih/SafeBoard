@@ -51,18 +51,21 @@ import io.github.csfasih.safeboard.SafeBoardApp
 import io.github.csfasih.safeboard.data.Prefs
 import kotlin.math.roundToInt
 
-/** Preferences that recompose their reader whenever anything changes. */
+/**
+ * Preferences that redraw their reader whenever anything changes. Every change hands out a new object:
+ * Compose skips content whose inputs are the same instance, and would leave switches in their old position.
+ */
 @Composable
 internal fun rememberPrefs(): Prefs {
-    val prefs = SafeBoardApp.of(LocalContext.current).prefs
+    val app = SafeBoardApp.of(LocalContext.current)
+    val prefs = app.prefs
     var version by remember { mutableIntStateOf(0) }
     DisposableEffect(prefs) {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> version++ }
         prefs.store.registerOnSharedPreferenceChangeListener(listener)
         onDispose { prefs.store.unregisterOnSharedPreferenceChangeListener(listener) }
     }
-    version.let { }
-    return prefs
+    return remember(version) { Prefs(app) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

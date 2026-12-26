@@ -2,6 +2,8 @@ package io.github.csfasih.safeboard
 
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -88,5 +90,54 @@ class SettingsTest {
             compose.onNodeWithContentDescription("Back").performClick()
             compose.mainClock.advanceTimeBy(1000)
         }
+    }
+
+    /** Delivers changed settings to the page; with the clock held they would wait otherwise. */
+    private fun settle() {
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        compose.mainClock.advanceTimeBy(500)
+    }
+
+    @Config(qualifiers = "w411dp-h3000dp-xhdpi")
+    @Test fun slidersShowTheirNewValue() {
+        open("Preferences")
+        compose.onNodeWithText("100 %").assertExists()
+        SafeBoardApp.of(compose.activity).prefs.heightPercent = 120
+        settle()
+        compose.onNodeWithText("120 %").assertExists()
+    }
+
+    /** Saving is not enough: the switch on the screen has to move as well. */
+    @Config(qualifiers = "w411dp-h3000dp-xhdpi")
+    @Test fun everySwitchShowsItsNewState() {
+        val app = SafeBoardApp.of(compose.activity)
+        org.robolectric.Shadows.shadowOf(app).grantPermissions(app.images.permission)
+        val stuck = ArrayList<String>()
+        var checked = 0
+        for (title in listOf("Preferences", "Theme", "Text correction", "Glide typing", "Clipboard and screenshots", "Languages", "Privacy")) {
+            open(title)
+            fun switches() = compose.onAllNodes(isToggleable())
+            fun state(i: Int) = switches().fetchSemanticsNodes()[i].config[SemanticsProperties.ToggleableState]
+            fun name(i: Int) = title + " > " + switches().fetchSemanticsNodes()[i].config[SemanticsProperties.Text].first()
+            var i = 0
+            while (i < switches().fetchSemanticsNodes().size) {
+                if (SemanticsProperties.Disabled !in switches().fetchSemanticsNodes()[i].config) {
+                    val name = name(i)
+                    val before = state(i)
+                    repeat(2) { round ->
+                        switches()[i].performClick()
+                        settle()
+                        if ((state(i) == before) != (round == 1)) stuck.add(name)
+                    }
+                    checked++
+                }
+                i++
+            }
+            compose.onNodeWithContentDescription("Back").performClick()
+            compose.mainClock.advanceTimeBy(1000)
+        }
+        println("switches checked: $checked")
+        assertTrue("only $checked switches found", checked >= 15)
+        assertTrue("These do not show their new state: ${stuck.distinct()}", stuck.isEmpty())
     }
 }

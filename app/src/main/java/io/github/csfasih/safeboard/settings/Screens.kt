@@ -54,6 +54,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.csfasih.safeboard.BuildConfig
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.csfasih.safeboard.R
 import io.github.csfasih.safeboard.SafeBoardApp
 import io.github.csfasih.safeboard.data.Language
@@ -315,6 +316,11 @@ internal fun ClipboardScreen(back: () -> Unit) {
     val app = SafeBoardApp.of(LocalContext.current)
     val store = app.clipboard
     var permitted by remember { mutableStateOf(app.images.permitted) }
+    // The permission can also change in Android's settings while this page is open.
+    LifecycleResumeEffect(Unit) {
+        permitted = app.images.permitted
+        onPauseOrDispose { }
+    }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         permitted = app.images.permitted
         prefs.screenshots = permitted
