@@ -1,6 +1,7 @@
 package io.github.csfasih.safeboard.ime
 
 import android.annotation.SuppressLint
+import android.content.ClipDescription
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.res.Configuration
@@ -25,12 +26,16 @@ import android.widget.inline.InlinePresentationSpec
 import androidx.annotation.RequiresApi
 import androidx.autofill.inline.UiVersions
 import androidx.autofill.inline.v1.InlineSuggestionUi
+import androidx.core.view.inputmethod.EditorInfoCompat
+import androidx.core.view.inputmethod.InputConnectionCompat
+import androidx.core.view.inputmethod.InputContentInfoCompat
 import io.github.csfasih.safeboard.R
 import io.github.csfasih.safeboard.SafeBoardApp
 import io.github.csfasih.safeboard.data.EmojiData
 import io.github.csfasih.safeboard.data.Language
 import io.github.csfasih.safeboard.data.Languages
 import io.github.csfasih.safeboard.data.Prefs
+import io.github.csfasih.safeboard.data.RecentImages
 import io.github.csfasih.safeboard.engine.GlidePath
 import io.github.csfasih.safeboard.engine.Press
 import io.github.csfasih.safeboard.engine.SuggestEngine
@@ -72,6 +77,7 @@ class SafeBoardService : InputMethodService() {
     private lateinit var voice: VoiceInput
     private val logic by lazy { InputLogic(suggester) }
     private val clipboard get() = SafeBoardApp.of(this).clipboard
+    private val images get() = SafeBoardApp.of(this).images
     private val background = Executors.newSingleThreadExecutor()
 
     private var root: InputRoot? = null
@@ -109,6 +115,7 @@ class SafeBoardService : InputMethodService() {
         prefs.store.registerOnSharedPreferenceChangeListener(prefsChanged)
         clipboard.start()
         clipboard.onChange = { if (isInputViewShown) idleStrip() }
+        images.onChange = { if (isInputViewShown) idleStrip() }
         selectLanguage(prefs.currentLanguage)
         background.execute { EmojiData.load(this) }
     }
@@ -117,6 +124,8 @@ class SafeBoardService : InputMethodService() {
         prefs.store.unregisterOnSharedPreferenceChangeListener(prefsChanged)
         clipboard.stop()
         clipboard.onChange = null
+        images.onChange = null
+        images.stop()
         voice.stop()
         host.listener = null
         host.flush()
@@ -268,6 +277,7 @@ class SafeBoardService : InputMethodService() {
         shiftByUser = false
         if (shift != ShiftState.LOCKED || !restarting) shift = ShiftState.OFF
         logic.start(ConnectionEditor({ currentInputConnection }, attribute), rules(), if (attribute.initialSelStart == attribute.initialSelEnd) attribute.initialSelStart else -1)
+        images.start()
         updateShift()
         render()
         idleStrip()
@@ -276,6 +286,7 @@ class SafeBoardService : InputMethodService() {
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
         voice.stop()
+        images.stop()
         logic.stop()
         host.cancel()
         closePanels()
@@ -331,14 +342,15 @@ class SafeBoardService : InputMethodService() {
         val tablet = resources.configuration.smallestScreenWidthDp >= 600
         val floating = view.mode == InputRoot.Mode.FLOATING
         val scale = (resizing?.first ?: prefs.heightPercent) / 100f
-        val base = when { floating -> 44f; tablet -> 58f; landscape -> 40f; else -> 54f }
+        val numbers = prefs.numberRow || fieldKind == FieldKind.PASSWORD
+        val base = when { floating -> 44f; tablet -> 56f; landscape -> 38f; numbers -> 46f; else -> 50.5f }
         val row = base * scale * d
         val gap = if (theme.borders) 5f else 3f
         val width = view.keyboardWidth()
         val split = if (landscape && prefs.splitLandscape && tablet && view.mode == InputRoot.Mode.NORMAL) width * 0.22f else 0f
         return KeyboardMetrics(
-            width = width, rowHeight = row, numberRowHeight = row * 0.8f, gapX = gap * d, gapY = (if (landscape) 5f else 8f) * d * minOf(1f, scale),
-            paddingX = 2.5f * d, paddingTop = 1f * d, paddingBottom = (3f + if (floating) 0 else resizing?.second ?: prefs.bottomPadding) * d, split = split,
+            width = width, rowHeight = row, numberRowHeight = row * 0.93f, gapX = gap * d, gapY = (if (landscape) 5f else if (numbers) 8f else 9.5f) * d * minOf(1f, scale),
+            paddingX = 2f * d, paddingTop = 0f, paddingBottom = (if (floating) 2f else 6f) * d + (if (floating) 0 else resizing?.second ?: prefs.bottomPadding) * d, split = split,
         )
     }
 
@@ -354,7 +366,7 @@ class SafeBoardService : InputMethodService() {
         val key = config to metrics(view)
         val kb = laidOut?.takeIf { shown == key } ?: KeyboardBuilder.build(config, language, key.second).also { laidOut = it; shown = key }
         val (icon, label) = enterLook()
-        view.keyboard.show(kb, theme, shift, icon, label, if (prefs.languages.size > 1) language.name else "SafeBoard")
+        view.keyboard.show(kb, theme, shift, icon, label, if (prefs.languages.size > 1) language.name else "")
         // Letter positions do not depend on shift, so the engine keeps its caches while capitals are typed.
         val geometryKey = listOf(config.copy(shifted = false), key.second)
         if (page == Page.LETTERS && geometryKey != geometryFor && !config.shifted || page == Page.LETTERS && geometryFor == null) {
@@ -423,7 +435,7 @@ class SafeBoardService : InputMethodService() {
         override fun onPredictions(result: List<Suggestion>) {
             val view = root ?: return
             if (logic.isComposing || emojiQuery != null) return
-            if (result.isEmpty()) { idleStrip(); return }
+            if (result.isEmpty() || freshImage() != null) { idleStrip(); return }
             val words = result.take(3).map { StripItem(shape(it.text), kind = StripItem.Kind.WORD) }.toMutableList()
             val last = currentInputConnection?.getTextBeforeCursor(40, 0)?.trimEnd()?.takeLastWhile { Tokenizer.isWordChar(it) }?.toString()
             if (last != null) emojiFor(last)?.let { e -> if (words.size == 3) words[2] = emojiItem(e) else words.add(emojiItem(e)) }
@@ -473,10 +485,32 @@ class SafeBoardService : InputMethodService() {
         view.strip.showWords(list)
     }
 
+    /** A new screenshot or copied picture, if the text field can take it. */
+    private fun freshImage(): RecentImages.Item? {
+        val image = images.current() ?: return null
+        if (private || fieldKind == FieldKind.PASSWORD || emojiQuery != null) return null
+        return image.takeIf { EditorInfoCompat.getContentMimeTypes(info).any { type -> ClipDescription.compareMimeTypes(image.mime, type) } }
+    }
+
+    private fun insertImage(image: RecentImages.Item) {
+        val ic = currentInputConnection ?: return
+        logic.release()
+        val content = InputContentInfoCompat(image.uri, ClipDescription(getString(R.string.chip_image), arrayOf(image.mime)), null)
+        InputConnectionCompat.commitContent(ic, info, content, InputConnectionCompat.INPUT_CONTENT_GRANT_READ_URI_PERMISSION, null)
+        images.dismiss()
+        logic.refresh()
+        idleStrip()
+    }
+
     /** What the strip shows when there is nothing to suggest: a fresh clip or the tools. */
     private fun idleStrip() {
         val view = root ?: return
         if (logic.isComposing || view.strip.showsInline) return
+        val image = freshImage()
+        if (image != null && !view.panelOpen) {
+            view.strip.showClip(getString(if (image.screenshot) R.string.chip_screenshot else R.string.chip_image), image.thumbnail) { insertImage(image) }
+            return
+        }
         val clip = clipboard.takeFresh()
         if (clip != null && fieldKind != FieldKind.PASSWORD && !view.panelOpen) {
             view.strip.showClip(clip.text) {
@@ -595,6 +629,8 @@ class SafeBoardService : InputMethodService() {
 
     private fun type(text: String, press: Press?) {
         emojiQuery?.let { q -> q.append(text); showSearch(); return }
+        images.dismiss()
+        clipboard.clearFresh()
         logic.type(text, press)
         if (page == Page.SYMBOLS || page == Page.MORE_SYMBOLS) {
             if (text == " " && typedOnSymbols || text == "'") switchPage(Page.LETTERS)

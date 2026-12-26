@@ -48,6 +48,8 @@
     <string name="clipboard_unpin">Unpin</string>
     <string name="clipboard_delete">Delete</string>
     <string name="clipboard_clear">Clear all</string>
+    <string name="chip_screenshot">Screenshot</string>
+    <string name="chip_image">Image</string>
     <string name="clipboard_paste">Paste</string>
     <string name="cancel">Cancel</string>
 

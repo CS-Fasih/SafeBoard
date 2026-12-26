@@ -33,6 +33,8 @@ data class KeyboardTheme(
     val popupSelectedText: Int,
     val strip: Int,
     val stripText: Int,
+    /** Tool icons are quieter than text, so an idle keyboard stays calm. */
+    val stripIcon: Int,
     val divider: Int,
     val trail: Int,
     val borders: Boolean,
@@ -46,9 +48,10 @@ class ThemePreset(val id: String, val label: String, val seed: Int?, val dark: B
 object Themes {
     val presets: List<ThemePreset> = buildList {
         add(ThemePreset("system", "Automatic", null, null))
-        add(ThemePreset("light", "Light", 0xFF3B6EE0.toInt(), false))
-        add(ThemePreset("dark", "Dark", 0xFF3B6EE0.toInt(), true))
-        add(ThemePreset("black", "Black", 0xFF3B6EE0.toInt(), true, black = true))
+        add(ThemePreset("light", "Light", null, false))
+        add(ThemePreset("dark", "Dark", null, true))
+        add(ThemePreset("black", "Black", null, true, black = true))
+        if (Build.VERSION.SDK_INT >= 31) add(ThemePreset(WALLPAPER, "Wallpaper", null, null))
         val seeds = listOf(
             "Teal" to 0xFF00897B, "Green" to 0xFF43A047, "Olive" to 0xFF8D8B2A, "Amber" to 0xFFE0A000, "Orange" to 0xFFEF6C00,
             "Red" to 0xFFD84343, "Pink" to 0xFFD6438A, "Purple" to 0xFF8E4EC6, "Indigo" to 0xFF5560D8, "Grey" to 0xFF7A7F87,
@@ -56,6 +59,23 @@ object Themes {
         for ((name, seed) in seeds) add(ThemePreset("${name.lowercase()}_light", name, seed.toInt(), false))
         for ((name, seed) in seeds) add(ThemePreset("${name.lowercase()}_dark", "$name dark", seed.toInt(), true))
     }
+
+    /** Takes its colours from the phone's wallpaper. */
+    private const val WALLPAPER = "wallpaper"
+
+    /** The default look: neutral greys and one blue. */
+    private val plainDark = Tones(
+        background = 0xFF292E33.toInt(), key = 0xFF484C4F.toInt(), text = 0xFFFFFFFF.toInt(), hint = 0xFFB6B7B9.toInt(),
+        special = 0xFF373C41.toInt(), specialText = 0xFFC4C7CA.toInt(), accent = 0xFF5E97F6.toInt(), onAccent = 0xFFFFFFFF.toInt(),
+    )
+    private val plainBlack = Tones(
+        background = 0xFF000000.toInt(), key = 0xFF26282A.toInt(), text = 0xFFFFFFFF.toInt(), hint = 0xFFA6A8AB.toInt(),
+        special = 0xFF17191B.toInt(), specialText = 0xFFC4C7CA.toInt(), accent = 0xFF5E97F6.toInt(), onAccent = 0xFFFFFFFF.toInt(),
+    )
+    private val plainLight = Tones(
+        background = 0xFFE8EAED.toInt(), key = 0xFFFFFFFF.toInt(), text = 0xFF202124.toInt(), hint = 0xFF70757A.toInt(),
+        special = 0xFFCCD0D5.toInt(), specialText = 0xFF3C4043.toInt(), accent = 0xFF1A73E8.toInt(), onAccent = 0xFFFFFFFF.toInt(),
+    )
 
     fun imageFile(context: Context) = File(context.createDeviceProtectedStorageContext().filesDir, "keyboard_background.jpg")
 
@@ -71,7 +91,7 @@ object Themes {
     fun of(context: Context, preset: ThemePreset, borders: Boolean): KeyboardTheme {
         val night = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
         val dark = preset.dark ?: night
-        if (preset.seed == null && Build.VERSION.SDK_INT >= 31) {
+        if (preset.id == WALLPAPER && Build.VERSION.SDK_INT >= 31) {
             fun c(id: Int) = context.getColor(id)
             val tones = if (dark) Tones(
                 background = c(android.R.color.system_neutral1_900), key = c(android.R.color.system_neutral1_800), text = c(android.R.color.system_neutral1_50),
@@ -84,15 +104,15 @@ object Themes {
             )
             return assemble(tones, dark, borders)
         }
-        val seed = preset.seed ?: 0xFF3B6EE0.toInt()
+        val seed = preset.seed ?: return assemble(if (preset.black) plainBlack else if (dark) plainDark else plainLight, dark, borders)
         val p = Palette(seed)
         val tones = if (dark) Tones(
-            background = if (preset.black) Color.BLACK else p.neutral(9f), key = if (preset.black) p.neutral(13f) else p.neutral(20f), text = p.neutral(95f),
-            hint = p.neutral(70f), special = if (preset.black) p.soft(20f) else p.soft(30f), specialText = p.soft(92f),
+            background = p.soft(17f), key = p.soft(32f), text = Color.WHITE,
+            hint = p.neutral(74f), special = p.soft(24f), specialText = p.neutral(80f),
             accent = p.vivid(80f), onAccent = p.vivid(20f),
         ) else Tones(
             background = p.neutral(92f), key = p.neutral(99.5f), text = p.neutral(10f),
-            hint = p.neutral(42f), special = p.soft(83f), specialText = p.soft(12f),
+            hint = p.neutral(46f), special = p.soft(82f), specialText = p.soft(25f),
             accent = p.vivid(42f), onAccent = Color.WHITE,
         )
         return assemble(tones, dark, borders)
@@ -117,7 +137,8 @@ object Themes {
         popupSelectedText = t.onAccent,
         strip = t.background,
         stripText = t.text,
-        divider = withAlpha(t.text, 0.16f),
+        stripIcon = if (dark) blend(t.background, t.text, 0.62f) else blend(t.background, t.text, 0.66f),
+        divider = withAlpha(t.text, 0.12f),
         trail = t.accent,
         borders = borders,
     )
@@ -127,7 +148,7 @@ object Themes {
         return KeyboardTheme(
             dark = true, background = Color.BLACK, key = withAlpha(white, 0.20f), keyPressed = withAlpha(white, 0.45f), keyText = white,
             hint = withAlpha(white, 0.75f), special = withAlpha(white, 0.12f), specialText = white, accent = withAlpha(white, 0.85f), onAccent = Color.BLACK,
-            popup = 0xFF33363B.toInt(), popupText = white, popupSelected = white, popupSelectedText = Color.BLACK, strip = Color.TRANSPARENT, stripText = white,
+            popup = 0xFF33363B.toInt(), popupText = white, popupSelected = white, popupSelectedText = Color.BLACK, strip = Color.TRANSPARENT, stripText = white, stripIcon = withAlpha(white, 0.8f),
             divider = withAlpha(white, 0.25f), trail = white, borders = prefs.keyBorders, image = bitmap, imageDim = prefs.backgroundDim,
         )
     }

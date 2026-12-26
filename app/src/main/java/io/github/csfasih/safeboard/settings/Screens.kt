@@ -7,6 +7,8 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -91,7 +93,7 @@ internal fun LanguagesScreen(back: () -> Unit) {
         }
         item {
             Group {
-                Toggle("Multilingual typing", "Suggest words from your other languages with the same alphabet, for example English and Roman Urdu together", prefs.multilingual) { prefs.multilingual = it }
+                Toggle("Multilingual typing", "Suggest words from all languages that share an alphabet", prefs.multilingual) { prefs.multilingual = it }
                 Toggle("Use the script's own digits", "For Urdu, Arabic, Persian, Hindi and Bengali", prefs.nativeDigits) { prefs.nativeDigits = it }
             }
         }
@@ -142,10 +144,10 @@ internal fun PreferencesScreen(back: () -> Unit) {
     SettingsPage("Preferences", back) {
         item {
             Group("Keys") {
-                Toggle("Number row", "Always show numbers above the letters", prefs.numberRow) { prefs.numberRow = it }
-                Toggle("Emoji key", "Next to the space bar, unless the language key is shown. You can always hold the comma key.", prefs.emojiKey) { prefs.emojiKey = it }
-                Toggle("Language switch key", "Shown when more than one language is on", prefs.languageKey) { prefs.languageKey = it }
-                Toggle("Hold keys for symbols", "Shows the symbols as small hints", prefs.symbolHints) { prefs.symbolHints = it }
+                Toggle("Number row", null, prefs.numberRow) { prefs.numberRow = it }
+                Toggle("Emoji key", "Hidden while the language key is shown", prefs.emojiKey) { prefs.emojiKey = it }
+                Toggle("Language switch key", null, prefs.languageKey) { prefs.languageKey = it }
+                Toggle("Show symbols on keys", "Hold a key to type its symbol", prefs.symbolHints) { prefs.symbolHints = it }
             }
         }
         item {
@@ -165,7 +167,7 @@ internal fun PreferencesScreen(back: () -> Unit) {
                 if (prefs.haptic) Slide("Vibration strength", prefs.hapticStrength, 0..60, 5, { if (it == 0) "Phone default" else "$it ms" }) { prefs.hapticStrength = it }
                 Toggle("Sound", checked = prefs.sound) { prefs.sound = it }
                 if (prefs.sound) Slide("Volume", prefs.soundVolume, 5..100, 5, { "$it %" }) { prefs.soundVolume = it }
-                Toggle("Pop-up on key press", "Shows the letter above your finger. Never shown for passwords.", prefs.popup) { prefs.popup = it }
+                Toggle("Pop-up on key press", null, prefs.popup) { prefs.popup = it }
                 Slide("Long press delay", prefs.longPressDelay, 150..700, 50, { "$it ms" }) { prefs.longPressDelay = it }
             }
         }
@@ -188,7 +190,7 @@ internal fun ThemeScreen(back: () -> Unit) {
     SettingsPage("Theme", back) {
         item {
             Group {
-                Toggle("Key borders", "Draw each key as its own tile", prefs.keyBorders) { prefs.keyBorders = it }
+                Toggle("Key borders", null, prefs.keyBorders) { prefs.keyBorders = it }
                 Entry("Photo background", if (prefs.theme == "image") "On. Tap to choose another picture." else "Choose a picture from your phone", trailing = { Icon(painterResource(R.drawable.ic_image), null) }) {
                     pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 }
@@ -197,14 +199,17 @@ internal fun ThemeScreen(back: () -> Unit) {
         }
         val rows = Themes.presets.chunked(3)
         items(rows) { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 for (preset in row) {
-                    val theme = remember(preset.id, prefs.keyBorders) { Themes.of(context, preset, prefs.keyBorders) }
+                    val night = androidx.compose.foundation.isSystemInDarkTheme()
+                    val theme = remember(preset.id, prefs.keyBorders, night) { Themes.of(context, preset, prefs.keyBorders) }
                     val on = prefs.theme == preset.id
+                    val edge by animateDpAsState(if (on) 3.dp else 1.dp, label = "edge")
+                    val colour by animateColorAsState(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, label = "colour")
                     Column(Modifier.weight(1f).clickable { prefs.theme = preset.id }, horizontalAlignment = Alignment.CenterHorizontally) {
                         Box(
-                            Modifier.fillMaxWidth().height(76.dp).clip(RoundedCornerShape(16.dp)).background(Color(theme.background))
-                                .border(if (on) 3.dp else 1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp)),
+                            Modifier.fillMaxWidth().height(76.dp).clip(RoundedCornerShape(10.dp)).background(Color(theme.background))
+                                .border(edge, colour, RoundedCornerShape(10.dp)),
                         ) { ThemePreview(theme) }
                         Text(preset.label, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
                     }
@@ -256,21 +261,21 @@ internal fun CorrectionScreen(back: () -> Unit) {
     SettingsPage("Text correction", back) {
         item {
             Group("Suggestions") {
-                Toggle("Show suggestions", "Words appear above the keys while you type", prefs.suggestions) { prefs.suggestions = it }
-                Toggle("Next-word suggestions", "Guess the next word from the ones before it", prefs.nextWord, prefs.suggestions) { prefs.nextWord = it }
+                Toggle("Show suggestions", null, prefs.suggestions) { prefs.suggestions = it }
+                Toggle("Next-word suggestions", null, prefs.nextWord, prefs.suggestions) { prefs.nextWord = it }
                 Toggle("Emoji suggestions", checked = prefs.emojiSuggestions, enabled = prefs.suggestions) { prefs.emojiSuggestions = it }
-                Toggle("Block offensive words", "Never suggest them. You can still type them.", prefs.blockOffensive, prefs.suggestions) { prefs.blockOffensive = it }
-                Toggle("Learn from my typing", "Remember new words and phrases on this phone", prefs.learn) { prefs.learn = it }
+                Toggle("Block offensive words", null, prefs.blockOffensive, prefs.suggestions) { prefs.blockOffensive = it }
+                Toggle("Learn from my typing", "Kept on this phone", prefs.learn) { prefs.learn = it }
             }
         }
         item {
             Group("Corrections") {
-                Toggle("Auto-correction", "The space bar and punctuation fix mistyped words", prefs.autocorrect, prefs.suggestions) { prefs.autocorrect = it }
+                Toggle("Auto-correction", null, prefs.autocorrect, prefs.suggestions) { prefs.autocorrect = it }
                 if (prefs.autocorrect && prefs.suggestions) Slide("Strength", prefs.autocorrectLevel, 0..2, 1, { listOf("Gentle", "Normal", "Strong")[it] }) { prefs.autocorrectLevel = it }
-                Toggle("Undo with backspace", "Backspace right after a correction brings back what you typed", prefs.undoOnBackspace, prefs.autocorrect) { prefs.undoOnBackspace = it }
-                Toggle("Auto-capitalisation", "Start sentences with a capital letter", prefs.autoCapitalize) { prefs.autoCapitalize = it }
+                Toggle("Undo with backspace", null, prefs.undoOnBackspace, prefs.autocorrect) { prefs.undoOnBackspace = it }
+                Toggle("Auto-capitalisation", null, prefs.autoCapitalize) { prefs.autoCapitalize = it }
                 Toggle("Space after a suggestion", checked = prefs.autoSpace) { prefs.autoSpace = it }
-                Toggle("Double-space full stop", "Press space twice to end a sentence", prefs.doubleSpacePeriod) { prefs.doubleSpacePeriod = it }
+                Toggle("Double-space full stop", null, prefs.doubleSpacePeriod) { prefs.doubleSpacePeriod = it }
             }
         }
         item {
@@ -289,13 +294,13 @@ internal fun GlideScreen(back: () -> Unit) {
     SettingsPage("Glide typing", back) {
         item {
             Group {
-                Toggle("Glide typing", "Slide your finger from letter to letter to write a word", prefs.glide) { prefs.glide = it }
+                Toggle("Glide typing", null, prefs.glide) { prefs.glide = it }
                 Toggle("Show trail", checked = prefs.glideTrail, enabled = prefs.glide) { prefs.glideTrail = it }
             }
         }
         item {
             Group("Gestures") {
-                Toggle("Slide to delete", "Slide left from the delete key to select and delete words", prefs.glideDelete) { prefs.glideDelete = it }
+                Toggle("Slide to delete", "Slide left from the delete key", prefs.glideDelete) { prefs.glideDelete = it }
                 Toggle("Slide to move the cursor", "Slide along the space bar", prefs.glideCursor) { prefs.glideCursor = it }
             }
         }
@@ -307,12 +312,26 @@ internal fun GlideScreen(back: () -> Unit) {
 @Composable
 internal fun ClipboardScreen(back: () -> Unit) {
     val prefs = rememberPrefs()
-    val store = SafeBoardApp.of(LocalContext.current).clipboard
-    SettingsPage("Clipboard", back) {
+    val app = SafeBoardApp.of(LocalContext.current)
+    val store = app.clipboard
+    var permitted by remember { mutableStateOf(app.images.permitted) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        permitted = app.images.permitted
+        prefs.screenshots = permitted
+        if (!permitted) Toast.makeText(app, "SafeBoard needs access to all photos to notice new screenshots. You can allow it in the app's permissions.", Toast.LENGTH_LONG).show()
+    }
+    SettingsPage("Clipboard and screenshots", back) {
+        if (app.images.screenshotsPossible) item {
+            Group {
+                Toggle("Suggest new screenshots", "Send the one you just took with a tap", prefs.screenshots && permitted) { on ->
+                    if (on && !permitted) ask.launch(app.images.permission) else prefs.screenshots = on
+                }
+            }
+        }
         item {
             Group {
-                Toggle("Clipboard history", "Keep what you copy for one hour. Pinned clips stay until you delete them.", prefs.clipboardHistory) { prefs.clipboardHistory = it; if (!it) store.clear() }
-                Toggle("Suggest copied text", "Offer it above the keys for a minute after copying", prefs.clipboardSuggestion) { prefs.clipboardSuggestion = it }
+                Toggle("Clipboard history", "Kept for one hour. Pinned clips stay.", prefs.clipboardHistory) { prefs.clipboardHistory = it; if (!it) store.clear() }
+                Toggle("Suggest copied text and pictures", null, prefs.clipboardSuggestion) { prefs.clipboardSuggestion = it }
             }
         }
         item { Note("Clips are stored only on this phone. Anything an app marks as sensitive, such as a password, is never kept.") }
@@ -429,6 +448,7 @@ internal fun PrivacyScreen(back: () -> Unit) {
         item {
             Group {
                 Entry("No internet access", "SafeBoard does not ask for the internet permission, so Android blocks every connection. You can check this under App info › Permissions.", R.drawable.ic_shield)
+                if (app.images.screenshotsPossible) Entry("Photos are used only for screenshots", "If you allow it, SafeBoard looks for screenshots from the last two minutes to suggest them. Nothing else is opened or kept.", R.drawable.ic_image)
                 Entry("Everything stays on this phone", "Learned words, your dictionary and clips are stored in the app's private folder. They are left out of cloud backups.", R.drawable.ic_keyboard)
                 Entry("Passwords are never learned", "Nothing is learned from password fields or private browsing tabs, and password fields show no suggestions.", R.drawable.ic_visibility_off)
             }
@@ -468,7 +488,7 @@ internal fun AboutScreen(back: () -> Unit) {
         }
         item {
             Group("Data and libraries") {
-                Text(licences, Modifier.padding(18.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, overflow = TextOverflow.Visible)
+                Text(licences, Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, overflow = TextOverflow.Visible)
             }
         }
     }

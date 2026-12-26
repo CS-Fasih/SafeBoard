@@ -53,9 +53,9 @@ class SuggestionStrip(context: Context) : LinearLayout(context) {
     init {
         orientation = HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        addView(toggle, linear(dp(44f), MATCH))
+        addView(toggle, linear(dp(END), MATCH))
         addView(centre, linear(0, MATCH, 1f))
-        addView(end, linear(dp(44f), MATCH))
+        addView(end, linear(dp(END), MATCH))
         words.gravity = Gravity.CENTER_VERTICAL
         for (i in 0..2) {
             if (i > 0) words.addView(dividers[i - 1], linear(dp(1f), dp(20f)))
@@ -76,8 +76,17 @@ class SuggestionStrip(context: Context) : LinearLayout(context) {
         setTextSize(TypedValue.COMPLEX_UNIT_DIP, 17f)
     }
 
+    private var shown: View? = null
+
     private fun only(view: View) {
-        for (i in 0 until centre.childCount) centre.getChildAt(i).let { it.visibility = if (it === view) VISIBLE else GONE }
+        if (view.visibility == VISIBLE && shown === view) return
+        val first = shown == null || !isLaidOut
+        shown = view
+        for (i in 0 until centre.childCount) centre.getChildAt(i).let {
+            it.animate().cancel()
+            it.visibility = if (it === view) VISIBLE else GONE
+        }
+        if (first) { view.alpha = 1f; view.translationY = 0f } else view.enter(y = if (view === words) 0f else 6f, duration = if (view === words) Motion.QUICK else Motion.ENTER)
     }
 
     fun apply(theme: KeyboardTheme) {
@@ -87,28 +96,54 @@ class SuggestionStrip(context: Context) : LinearLayout(context) {
         refreshButtons()
     }
 
+    private var toggleIcon = 0
+
     fun refreshButtons() {
-        toggle.removeAllViews()
         val icon = if (toolsOpen) R.drawable.ic_arrow_back else if (incognito) R.drawable.ic_visibility_off else R.drawable.ic_grid_view
-        toggle.addView(
-            context.iconButton(icon, context.getString(if (toolsOpen) R.string.tools_close else R.string.tools_open), theme) { listener?.onToolsToggle() }.apply {
-                background = ripple(theme, rounded(Themes.withAlpha(theme.stripText, 0.08f), dp(17f).toFloat()), dp(17f).toFloat())
-                val p = dp(7f); setPadding(p, p, p, p)
-            },
-            frame(dp(34f), dp(34f), Gravity.CENTER),
-        )
+        val changed = toggleIcon != 0 && toggleIcon != icon
+        toggleIcon = icon
+        toggle.removeAllViews()
+        val button = context.iconButton(icon, context.getString(if (toolsOpen) R.string.tools_close else R.string.tools_open), theme, theme.stripIcon, padding = 10f) { listener?.onToolsToggle() }
+        toggle.addView(button, frame(dp(44f), dp(44f), Gravity.CENTER))
+        if (changed) {
+            button.rotation = if (toolsOpen) 90f else -90f
+            button.alpha = 0f
+            button.animate().rotation(0f).alpha(1f).setDuration(Motion.ENTER).setInterpolator(Motion.decelerate).start()
+        }
         end.removeAllViews()
-        if (showVoice) end.addView(context.iconButton(R.drawable.ic_mic, context.getString(R.string.voice_typing), theme) { listener?.onVoice() }, frame(dp(44f), dp(44f), Gravity.CENTER))
+        if (showVoice) {
+            end.addView(context.iconButton(R.drawable.ic_mic, context.getString(R.string.voice_typing), theme, theme.stripIcon, padding = 6f) { listener?.onVoice() }.apply {
+                background = ripple(theme, rounded(theme.key, dp(17f).toFloat()), dp(17f).toFloat())
+            }, frame(dp(34f), dp(34f), Gravity.CENTER))
+        } else {
+            end.addView(ImageView(context).apply { setImageResource(R.drawable.ic_mic_off); setColorFilter(Themes.withAlpha(theme.stripIcon, 0.5f)) }, frame(dp(21f), dp(21f), Gravity.CENTER))
+        }
     }
 
+    /** A few quiet icons, evenly spaced between the two buttons at the ends. */
     fun showTools() {
         tools.removeAllViews()
-        for (id in toolIds) {
-            val tool = Tools[id] ?: continue
-            tools.addView(context.iconButton(tool.icon, context.getString(tool.title), theme) { listener?.onTool(id) }, linear(0, dp(44f), 1f))
-        }
+        val list = toolIds.mapNotNull { Tools[it] }
+        for (tool in list) tools.addView(
+            context.iconButton(tool.icon, context.getString(tool.title), theme, Themes.withAlpha(theme.stripIcon, 0.72f), padding = 13f) { listener?.onTool(tool.id) }, linear(0, dp(47f), 1f),
+        )
+        spaceTools()
         tools.gravity = Gravity.CENTER_VERTICAL
         only(tools)
+    }
+
+    private fun spaceTools() {
+        val room = width - 2 * dp(END)
+        val count = tools.childCount
+        if (room <= 0 || count == 0) return
+        val cell = (room + dp(END)) / (count + 1)
+        val side = maxOf(0, (room - count * cell) / 2)
+        if (tools.paddingLeft != side) tools.setPadding(side, 0, side, 0)
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        if (w != oldw) post(::spaceTools)
     }
 
     /** Up to three words. The middle one is the best and is shown first in [list]. */
@@ -141,23 +176,33 @@ class SuggestionStrip(context: Context) : LinearLayout(context) {
         if (room > 0 && needed > room) cell.setTextSize(TypedValue.COMPLEX_UNIT_DIP, maxOf(12f, size * room / needed))
     }
 
-    fun showClip(text: String, onClick: () -> Unit) {
+    /** Something fresh to paste: copied text, or a picture with its [thumbnail]. */
+    fun showClip(text: String, thumbnail: android.graphics.Bitmap? = null, onClick: () -> Unit) {
         chip.removeAllViews()
         val label = context.text(text.trim().replace('\n', ' '), 15f, theme.stripText).apply {
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
-            maxWidth = dp(220f)
+            maxWidth = dp(200f)
         }
-        val icon = ImageView(context).apply {
-            setImageResource(R.drawable.ic_content_paste)
-            setColorFilter(theme.stripText)
+        val icon = ImageView(context)
+        if (thumbnail != null) {
+            icon.setImageBitmap(thumbnail)
+            icon.scaleType = ImageView.ScaleType.CENTER_CROP
+            icon.background = rounded(theme.key, dp(13f).toFloat())
+            icon.clipToOutline = true
+        } else {
+            icon.setImageResource(R.drawable.ic_content_paste)
+            icon.setColorFilter(theme.stripIcon)
         }
         val pill = context.row {
-            setPadding(dp(12f), 0, dp(14f), 0)
+            setPadding(dp(if (thumbnail != null) 4f else 12f), 0, dp(12f), 0)
             background = ripple(theme, rounded(Themes.withAlpha(theme.stripText, 0.10f), dp(17f).toFloat()), dp(17f).toFloat())
-            addView(icon, linear(dp(18f), dp(18f)))
+            val size = dp(if (thumbnail != null) 26f else 18f)
+            addView(icon, linear(size, size))
             addView(label, linear(WRAP, WRAP).apply { marginStart = dp(8f) })
-            contentDescription = context.getString(R.string.clipboard_paste)
+            contentDescription = context.getString(R.string.clipboard_paste) + ": " + text.take(60)
+            yieldsToTouch()
             setOnClickListener { onClick() }
         }
         chip.addView(pill, linear(WRAP, dp(34f)))
@@ -186,4 +231,9 @@ class SuggestionStrip(context: Context) : LinearLayout(context) {
     }
 
     val showsInline: Boolean get() = inline.visibility == VISIBLE
+
+    private companion object {
+        /** Width of the areas at both ends. */
+        const val END = 46f
+    }
 }

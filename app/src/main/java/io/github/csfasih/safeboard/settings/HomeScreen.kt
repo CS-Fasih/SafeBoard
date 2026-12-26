@@ -2,26 +2,38 @@ package io.github.csfasih.safeboard.settings
 
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -31,12 +43,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.csfasih.safeboard.R
+import io.github.csfasih.safeboard.SafeBoardApp
 import io.github.csfasih.safeboard.data.Languages
 import kotlinx.coroutines.delay
 
@@ -46,10 +59,13 @@ private fun isEnabled(context: Context) =
 private fun isSelected(context: Context) =
     Settings.Secure.getString(context.contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)?.startsWith(context.packageName + "/") == true
 
+private enum class Stage { TURN_ON, CHOOSE, SCREENSHOTS, READY }
+
 @Composable
 internal fun HomeScreen(open: (String) -> Unit) {
     val context = LocalContext.current
     val prefs = rememberPrefs()
+    val images = SafeBoardApp.of(context).images
     var enabled by remember { mutableStateOf(isEnabled(context)) }
     var selected by remember { mutableStateOf(isSelected(context)) }
     // The system offers no callback for these two, so look again while the screen is open.
@@ -57,63 +73,85 @@ internal fun HomeScreen(open: (String) -> Unit) {
         while (true) {
             enabled = isEnabled(context)
             selected = isSelected(context)
-            delay(700)
+            delay(500)
         }
     }
-    SettingsPage("SafeBoard", null) {
-        if (!enabled || !selected) item {
-            Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.primaryContainer) {
-                Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Text("Set up SafeBoard", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                    Step(1, "Turn it on in your phone's keyboard settings", enabled, true) { context.startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) }
-                    Step(2, "Choose it as your keyboard", selected, enabled) { context.getSystemService(InputMethodManager::class.java).showInputMethodPicker() }
-                    Text(
-                        "Android warns that any keyboard could collect what you type. SafeBoard cannot send it anywhere: it has no permission to use the internet.",
-                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    )
-                }
-            }
-        } else item {
-            var text by rememberSaveable { mutableStateOf("") }
-            OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), placeholder = { Text("Try it out here") }, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), shape = RoundedCornerShape(24.dp))
+    val stage = when {
+        !enabled -> Stage.TURN_ON
+        !selected -> Stage.CHOOSE
+        images.screenshotsPossible && !images.permitted && !prefs.screenshotsAsked -> Stage.SCREENSHOTS
+        else -> Stage.READY
+    }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { prefs.screenshotsAsked = true }
+    AnimatedContent(
+        stage, Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface), label = "stage",
+        transitionSpec = {
+            (slideInHorizontally(tween(380, easing = Transitions.emphasized)) { it / 9 } + fadeIn(tween(220, delayMillis = 70))) togetherWith
+                (slideOutHorizontally(tween(380, easing = Transitions.emphasized)) { -it / 9 } + fadeOut(tween(90)))
+        },
+    ) { s ->
+        when (s) {
+            Stage.TURN_ON -> Setup(
+                "Turn on SafeBoard", "Find SafeBoard in the list and switch it on. Android shows a warning about collecting text for every keyboard. SafeBoard has no internet access.",
+                "Open settings", { context.startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) },
+            )
+            Stage.CHOOSE -> Setup("Switch to SafeBoard", "Choose SafeBoard as your keyboard.", "Choose keyboard", { context.getSystemService(InputMethodManager::class.java).showInputMethodPicker() })
+            Stage.SCREENSHOTS -> Setup(
+                "Send screenshots faster", "Take a screenshot and it appears above the keys, ready to send. This needs access to your photos." +
+                    if (Build.VERSION.SDK_INT >= 34) " Choose “Allow all”, otherwise new screenshots stay hidden." else "",
+                "Continue", { ask.launch(images.permission) }, "Not now", { prefs.screenshotsAsked = true },
+            )
+            Stage.READY -> Settings(open)
         }
-        item {
-            Group {
-                Entry("Languages", prefs.languages.joinToString { Languages[it].englishName }, R.drawable.ic_language) { open(Screens.LANGUAGES) }
-                Entry("Preferences", "Number row, keys, sound and vibration", R.drawable.ic_keyboard) { open(Screens.PREFERENCES) }
-                Entry("Theme", "Colours, key borders, photo background", R.drawable.ic_palette) { open(Screens.THEME) }
-                Entry("Toolbar", "Choose the shortcuts above the keys", R.drawable.ic_grid_view) { open(Screens.TOOLBAR) }
-            }
-        }
-        item {
-            Group {
-                Entry("Text correction", "Suggestions, autocorrect, capitals", R.drawable.ic_spellcheck) { open(Screens.CORRECTION) }
-                Entry("Glide typing", "Type by sliding from letter to letter", R.drawable.ic_gesture) { open(Screens.GLIDE) }
-                Entry("Dictionary", "Your words and shortcuts", R.drawable.ic_menu_book) { open(Screens.DICTIONARY) }
-                Entry("Clipboard", if (prefs.clipboardHistory) "History is on" else "History is off", R.drawable.ic_content_paste) { open(Screens.CLIPBOARD) }
-            }
-        }
-        item {
-            Group {
-                Entry("Privacy", "What is stored and how to erase it", R.drawable.ic_shield) { open(Screens.PRIVACY) }
-                Entry("About", "Version, source code, licences", R.drawable.ic_info) { open(Screens.ABOUT) }
-            }
+    }
+}
+
+/** One step, one button. */
+@Composable
+private fun Setup(title: String, text: String, action: String, onAction: () -> Unit, skip: String? = null, onSkip: () -> Unit = {}) {
+    Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(), contentAlignment = Alignment.TopCenter) {
+        Column(Modifier.widthIn(max = 480.dp).fillMaxSize().padding(horizontal = 28.dp, vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Spacer(Modifier.weight(1f))
+            Image(painterResource(R.drawable.ic_mark), null, Modifier.size(132.dp))
+            Spacer(Modifier.height(12.dp))
+            Text(title, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(12.dp))
+            Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+            Spacer(Modifier.weight(1.4f))
+            Button(onAction, Modifier.fillMaxWidth().height(50.dp)) { Text(action) }
+            Box(Modifier.height(52.dp), contentAlignment = Alignment.Center) { if (skip != null) TextButton(onSkip) { Text(skip) } }
         }
     }
 }
 
 @Composable
-private fun Step(number: Int, text: String, done: Boolean, available: Boolean, onClick: () -> Unit) {
-    val ink = MaterialTheme.colorScheme.onPrimaryContainer
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(32.dp).clip(CircleShape).background(ink.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
-            if (done) Icon(painterResource(R.drawable.ic_check), "Done", Modifier.size(20.dp), tint = ink) else Text("$number", color = ink, style = MaterialTheme.typography.titleMedium)
+private fun Settings(open: (String) -> Unit) {
+    val prefs = rememberPrefs()
+    SettingsPage("SafeBoard", null) {
+        item {
+            var text by rememberSaveable { mutableStateOf("") }
+            OutlinedTextField(
+                text, { text = it }, Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 12.dp), placeholder = { Text("Try your keyboard") },
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), shape = RoundedCornerShape(8.dp),
+            )
         }
-        Spacer(Modifier.size(14.dp))
-        Text(text, Modifier.weight(1f), color = ink, style = MaterialTheme.typography.bodyLarge)
-        if (!done) {
-            Spacer(Modifier.size(10.dp))
-            Button(onClick, enabled = available) { Text(if (number == 1) "Turn on" else "Choose") }
+        item {
+            Group {
+                Entry("Languages", prefs.languages.joinToString { Languages[it].englishName }, R.drawable.ic_language) { open(Screens.LANGUAGES) }
+                Entry("Preferences", icon = R.drawable.ic_settings) { open(Screens.PREFERENCES) }
+                Entry("Theme", icon = R.drawable.ic_palette) { open(Screens.THEME) }
+                Entry("Text correction", icon = R.drawable.ic_spellcheck) { open(Screens.CORRECTION) }
+                Entry("Glide typing", icon = R.drawable.ic_gesture) { open(Screens.GLIDE) }
+                Entry("Clipboard and screenshots", icon = R.drawable.ic_content_paste) { open(Screens.CLIPBOARD) }
+                Entry("Dictionary", icon = R.drawable.ic_menu_book) { open(Screens.DICTIONARY) }
+                Entry("Toolbar", icon = R.drawable.ic_grid_view) { open(Screens.TOOLBAR) }
+            }
+        }
+        item {
+            Group(line = false) {
+                Entry("Privacy", icon = R.drawable.ic_shield) { open(Screens.PRIVACY) }
+                Entry("About", icon = R.drawable.ic_info) { open(Screens.ABOUT) }
+            }
         }
     }
 }

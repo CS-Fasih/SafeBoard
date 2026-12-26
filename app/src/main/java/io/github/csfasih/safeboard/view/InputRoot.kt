@@ -81,14 +81,15 @@ class InputRoot(context: Context) : FrameLayout(context) {
         setUpHandle()
     }
 
-    val stripHeight: Int get() = dp(42f)
+    val stripHeight: Int get() = dp(47f)
 
     fun apply(theme: KeyboardTheme, mode: Mode, floatX: Int, floatY: Int) {
+        val moved = this.theme != null && this.mode != mode && isLaidOut
         this.theme = theme
         this.mode = mode
         popups.theme = theme
         strip.apply(theme)
-        card.background = Backdrop(theme.background, theme.image, theme.imageDim)
+        card.background = Backdrop(theme.background, theme.image, theme.imageDim, if (mode == Mode.FLOATING) 0 else Themes.blend(theme.background, theme.keyText, if (theme.dark) 0.05f else 0.08f), dp(1f))
         val floating = mode == Mode.FLOATING
         card.layoutParams = frame(if (floating) floatingWidth() else MATCH, WRAP, if (floating) Gravity.TOP or Gravity.START else Gravity.BOTTOM).also {
             if (floating) { it.leftMargin = floatX; it.topMargin = floatY }
@@ -113,6 +114,11 @@ class InputRoot(context: Context) : FrameLayout(context) {
         if (mode == Mode.LEFT) line.addView(side, linear(0, MATCH, SIDE))
         applyBottom()
         requestLayout()
+        if (moved) when (mode) {
+            Mode.LEFT -> card.enter(x = 28f)
+            Mode.RIGHT -> card.enter(x = -28f)
+            else -> card.enter(y = 24f)
+        }
     }
 
     fun floatingWidth(): Int {
@@ -168,18 +174,24 @@ class InputRoot(context: Context) : FrameLayout(context) {
         strip.visibility = if (coverStrip) GONE else VISIBLE
         keyboard.visibility = GONE
         panel.visibility = VISIBLE
+        view.enter(y = 18f)
     }
 
     fun closePanel() {
+        val wasOpen = panelOpen
         panel.removeAllViews()
         panel.visibility = GONE
+        if (wasOpen) {
+            keyboard.enter(duration = Motion.QUICK)
+            if (strip.visibility != VISIBLE) strip.enter(duration = Motion.QUICK)
+        }
         strip.visibility = VISIBLE
         keyboard.visibility = VISIBLE
     }
 
     fun showHeader(view: View?) {
         header.removeAllViews()
-        if (view != null) header.addView(view, frame(MATCH, WRAP))
+        if (view != null) { header.addView(view, frame(MATCH, WRAP)); view.enter(y = 12f) }
         header.visibility = if (view != null) VISIBLE else GONE
         strip.visibility = if (view != null) GONE else VISIBLE
     }
@@ -263,6 +275,7 @@ class InputRoot(context: Context) : FrameLayout(context) {
         drag(base) { dy -> exactGap = (exactGap + dy / resources.displayMetrics.density).coerceIn(0f, 80f); gap = exactGap.roundToInt() }
         card.addView(sheet, frame(MATCH, MATCH))
         resizer = sheet
+        sheet.enter()
     }
 
     fun stopResize() {
@@ -271,7 +284,7 @@ class InputRoot(context: Context) : FrameLayout(context) {
     }
 
     /** Background colour or picture, cropped to fill. */
-    private class Backdrop(private val colour: Int, private val image: Bitmap?, private val dim: Int) : Drawable() {
+    private class Backdrop(private val colour: Int, private val image: Bitmap?, private val dim: Int, private val line: Int, private val lineHeight: Int) : Drawable() {
         private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
         private val source = Rect()
 
@@ -280,6 +293,10 @@ class InputRoot(context: Context) : FrameLayout(context) {
                 canvas.save()
                 canvas.clipRect(bounds)
                 canvas.drawColor(colour)
+                if (line != 0) {
+                    paint.color = line
+                    canvas.drawRect(bounds.left.toFloat(), bounds.top.toFloat(), bounds.right.toFloat(), (bounds.top + lineHeight).toFloat(), paint)
+                }
                 canvas.restore()
                 return
             }

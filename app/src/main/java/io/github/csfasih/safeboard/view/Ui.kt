@@ -38,6 +38,7 @@ internal fun Context.iconButton(icon: Int, description: String, theme: KeyboardT
         setPadding(p, p, p, p)
         contentDescription = description
         background = ripple(theme, null, dp(22f).toFloat())
+        yieldsToTouch()
         setOnClickListener { onClick() }
     }
 
@@ -65,3 +66,32 @@ internal fun linear(width: Int, height: Int, weight: Float = 0f, margin: Int = 0
     LinearLayout.LayoutParams(width, height, weight).apply { setMargins(margin, margin, margin, margin) }
 
 internal fun frame(width: Int, height: Int, gravity: Int = Gravity.NO_GRAVITY) = FrameLayout.LayoutParams(width, height, gravity)
+
+/** Movement of panels and buttons. Letter keys never animate, they have to feel immediate. */
+internal object Motion {
+    const val QUICK = 120L
+    const val ENTER = 220L
+    val decelerate = android.view.animation.PathInterpolator(0.05f, 0.7f, 0.1f, 1f)
+    val accelerate = android.view.animation.PathInterpolator(0.3f, 0f, 0.8f, 0.15f)
+}
+
+/** Fades in while sliding from the given offset. */
+internal fun View.enter(x: Float = 0f, y: Float = 0f, duration: Long = Motion.ENTER) {
+    animate().cancel()
+    if (!isAttachedToWindow) { alpha = 1f; translationX = 0f; translationY = 0f; return }
+    alpha = 0f
+    translationX = dp(x).toFloat()
+    translationY = dp(y).toFloat()
+    animate().alpha(1f).translationX(0f).translationY(0f).setDuration(duration).setInterpolator(Motion.decelerate).withEndAction(null).start()
+}
+
+/** Shrinks slightly while pressed. */
+internal fun <T : View> T.yieldsToTouch(): T = apply {
+    fun scale(to: Float, time: Long) = android.animation.ObjectAnimator.ofPropertyValuesHolder(
+        this, android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X, to), android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y, to),
+    ).setDuration(time).apply { interpolator = Motion.decelerate }
+    stateListAnimator = android.animation.StateListAnimator().apply {
+        addState(intArrayOf(android.R.attr.state_pressed), scale(0.92f, 90))
+        addState(intArrayOf(), scale(1f, 220))
+    }
+}

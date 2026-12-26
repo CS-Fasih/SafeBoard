@@ -46,12 +46,12 @@ class ScreenshotTest {
 
     private fun InputRoot.keys(
         t: io.github.csfasih.safeboard.theme.KeyboardTheme, tag: String, page: Page = Page.LETTERS, shift: ShiftState = ShiftState.OFF,
-        field: FieldKind = FieldKind.TEXT, numberRow: Boolean = false, native: Boolean = false, layout: String = Languages[tag].layouts.first(),
+        field: FieldKind = FieldKind.TEXT, numberRow: Boolean = false, native: Boolean = false, layout: String = Languages[tag].layouts.first(), single: Boolean = false,
     ) {
-        val config = KeyboardConfig(tag, layout, page, shift.active, field, numberRow, symbolHints = true, showLanguageKey = true, showEmojiKey = false, nativeDigits = native)
-        val row = 54 * density
-        val m = KeyboardMetrics(keyboardWidth(), row, row * 0.8f, 5 * density, 8 * density, 2.5f * density, density, 3 * density, 0f)
-        keyboard.show(KeyboardBuilder.build(config, Languages[tag], m), t, shift, R.drawable.ic_keyboard_return, null, Languages[tag].name)
+        val config = KeyboardConfig(tag, layout, page, shift.active, field, numberRow, symbolHints = false, showLanguageKey = !single, showEmojiKey = single, nativeDigits = native)
+        val row = (if (numberRow) 46f else 50.5f) * density
+        val m = KeyboardMetrics(keyboardWidth(), row, row * 0.93f, 5 * density, (if (numberRow) 8f else 9.5f) * density, 2 * density, 0f, 6 * density, 0f)
+        keyboard.show(KeyboardBuilder.build(config, Languages[tag], m), t, shift, R.drawable.ic_keyboard_return, null, if (single) "" else Languages[tag].name)
     }
 
     private fun shoot(view: View, name: String, height: Int = View.MeasureSpec.makeMeasureSpec(3000, View.MeasureSpec.AT_MOST)) {
@@ -80,6 +80,25 @@ class ScreenshotTest {
         shoot(r, "en_flat_numbers_caps")
     }
 
+    /** The idle keyboard at the size of a common 720 px phone. */
+    @Config(qualifiers = "w360dp-h820dp-xhdpi")
+    @Test fun phone() {
+        for (theme in listOf("dark", "light")) {
+            val (r, t) = root(theme)
+            r.keys(t, "en", shift = ShiftState.AUTO, single = true)
+            val shot = Bitmap.createBitmap(80, 160, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF7A8CA5.toInt()) }
+            r.strip.showClip("Screenshot", shot) {}
+            shoot(r, "phone_${theme}_screenshot")
+            r.strip.toolIds = Prefs.DEFAULT_TOOLBAR
+            r.strip.showTools()
+            r.keys(t, "en", numberRow = true, single = true)
+            shoot(r, "phone_${theme}_idle")
+            r.keys(t, "en", single = true)
+            r.openPanel(ToolGrid(context, t, setOf("incognito")) {})
+            shoot(r, "phone_${theme}_tools")
+        }
+    }
+
     /** Keyboard states used in the store pictures, see `play-store/build_graphics.py`. */
     @Test fun store() {
         val (a, light) = root("light")
@@ -87,14 +106,14 @@ class ScreenshotTest {
         a.strip.showWords(words("morning", "at", "🌅"))
         shoot(a, "store_typing")
 
-        val (b, teal) = root("teal_light")
+        val (b, teal) = root("light")
         b.keys(teal, "en")
         b.strip.showWords(words("weekend", "weekends", "week"))
         shoot(b, "store_glide_base")
         swipe(b, "wekend")
         shoot(b, "store_glide")
 
-        val (c, purple) = root("purple_dark")
+        val (c, purple) = root("dark")
         c.keys(purple, "ur", layout = "urdu_phonetic")
         c.strip.showWords(words("ہیں", "ہو", "کریں"))
         shoot(c, "store_urdu")
@@ -104,7 +123,7 @@ class ScreenshotTest {
         d.strip.showWords(words("hai", "hain", "😊"))
         shoot(d, "store_roman")
 
-        val (e, pink) = root("pink_light")
+        val (e, pink) = root("light")
         e.keys(pink, "en")
         e.openPanel(EmojiPanel(context, prefs, pink, object : EmojiPanel.Listener {
             override fun onEmoji(text: String) = Unit

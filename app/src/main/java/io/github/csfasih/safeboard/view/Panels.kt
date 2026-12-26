@@ -33,17 +33,23 @@ class ToolGrid(context: Context, theme: KeyboardTheme, active: Set<String>, onTo
             for (line in Tools.all.chunked(columns)) addView(context.row {
                 for (tool in line) {
                     val on = tool.id in active
-                    val fill = if (on) theme.accent else if (theme.borders) theme.key else Themes.withAlpha(theme.keyText, 0.07f)
-                    val ink = if (on) theme.onAccent else theme.keyText
                     addView(context.column {
                         gravity = Gravity.CENTER
-                        background = ripple(theme, rounded(fill, dp(16f).toFloat()), dp(16f).toFloat())
-                        addView(ImageView(context).apply { setImageResource(tool.icon); imageTintList = ColorStateList.valueOf(ink) }, linear(dp(22f), dp(22f)))
-                        addView(context.text(context.getString(tool.title), 11.5f, ink).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }, linear(WRAP, WRAP).apply { topMargin = dp(6f) })
+                        background = ripple(theme, null, dp(12f).toFloat())
+                        addView(ImageView(context).apply {
+                            setImageResource(tool.icon)
+                            imageTintList = ColorStateList.valueOf(if (on) theme.onAccent else theme.stripIcon)
+                            scaleType = ImageView.ScaleType.CENTER_INSIDE
+                            val p = dp(9f)
+                            setPadding(p, p, p, p)
+                            background = if (on) rounded(theme.accent, dp(20f).toFloat()) else null
+                        }, linear(dp(40f), dp(40f)))
+                        addView(context.text(context.getString(tool.title), 12f, theme.keyText).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }, linear(WRAP, WRAP).apply { topMargin = dp(2f) })
                         contentDescription = context.getString(tool.title)
                         isSelected = on
+                        yieldsToTouch()
                         setOnClickListener { onTool(tool.id) }
-                    }, linear(0, dp(66f), 1f, dp(4f)))
+                    }, linear(0, dp(62f), 1f, dp(1.5f)))
                 }
                 repeat(columns - line.size) { addView(View(context), linear(0, 1, 1f, dp(4f))) }
             }, linear(MATCH, WRAP))
@@ -146,6 +152,8 @@ class ClipboardPanel(
         }
         sheet.addView(menu, frame(dp(200f), WRAP, Gravity.CENTER))
         addView(sheet, frame(MATCH, MATCH))
+        sheet.enter(duration = Motion.QUICK)
+        menu.enter(y = 16f)
     }
 }
 
@@ -196,7 +204,7 @@ class EditPanel(context: Context, private val theme: KeyboardTheme, private val 
     }
 
     private fun face() = if (theme.borders) theme.key else Themes.withAlpha(theme.keyText, 0.07f)
-    private fun <T : View> tile(v: T): T = v.apply { background = ripple(theme, rounded(face(), dp(12f).toFloat()), dp(12f).toFloat()) }
+    private fun <T : View> tile(v: T): T = v.yieldsToTouch().apply { background = ripple(theme, rounded(face(), dp(12f).toFloat()), dp(12f).toFloat()) }
 
     private fun LinearLayout.spacer() = addView(View(context), linear(0, 1, 1f, dp(3f)))
     private fun LinearLayout.key(icon: Int, name: String, action: Action) =

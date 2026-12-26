@@ -39,7 +39,7 @@ class Prefs(context: Context) {
     var bottomPadding by int("bottomPadding", 0)
     var numberRow by bool("numberRow", false)
     var nativeDigits by bool("nativeDigits", false)
-    var symbolHints by bool("symbolHints", true)
+    var symbolHints by bool("symbolHints", false)
     var languageKey by bool("languageKey", true)
     var emojiKey by bool("emojiKey", true)
     var splitLandscape by bool("splitLandscape", true)
@@ -85,6 +85,11 @@ class Prefs(context: Context) {
     var clipboardHistory by bool("clipboardHistory", false)
     var clipboardSuggestion by bool("clipboardSuggestion", true)
 
+    /** Offer new screenshots. Needs the photo permission. */
+    var screenshots by bool("screenshots", true)
+    /** The user has answered the question about screenshots. */
+    var screenshotsAsked by bool("screenshotsAsked", false)
+
     // Privacy
     var learn by bool("learn", true)
     var incognito by bool("incognito", false)
@@ -116,6 +121,6 @@ class Prefs(context: Context) {
     }
 
     companion object {
-        val DEFAULT_TOOLBAR = listOf("clipboard", "edit", "theme", "one_handed", "floating", "settings")
+        val DEFAULT_TOOLBAR = listOf("clipboard", "edit")
     }
 }

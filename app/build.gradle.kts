@@ -21,8 +21,8 @@ android {
         applicationId = "io.github.csfasih.safeboard"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
     }
 
     signingConfigs {
@@ -46,6 +46,16 @@ android {
         debug {
             applicationIdSuffix = ".debug"
         }
+    }
+
+    // "full" can offer new screenshots; "play" leaves out the photo permission Google Play restricts.
+    flavorDimensions += "edition"
+    productFlavors {
+        create("full") {
+            dimension = "edition"
+            isDefault = true
+        }
+        create("play") { dimension = "edition" }
     }
 
     compileOptions {

@@ -23,6 +23,18 @@ class FieldsActivity : Activity() {
         field("Number", InputType.TYPE_CLASS_NUMBER)
         field("Phone", InputType.TYPE_CLASS_PHONE)
         field("Private", text, EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING)
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            // Accepts pictures, like the message field of a chat app.
+            val picture = android.widget.ImageView(this).apply { adjustViewBounds = true; maxHeight = 260 }
+            list.addView(EditText(this).apply {
+                hint = "Pictures"
+                setOnReceiveContentListener(arrayOf("image/*")) { _, payload ->
+                    payload.clip.getItemAt(0).uri?.let { uri -> contentResolver.openInputStream(uri).use { picture.setImageBitmap(android.graphics.BitmapFactory.decodeStream(it)) } }
+                    null
+                }
+            }, 0)
+            list.addView(picture)
+        }
         list.addView(View(this), LinearLayout.LayoutParams(1, 400))
         setContentView(ScrollView(this).apply { addView(list) })
     }

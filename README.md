@@ -18,6 +18,7 @@ SafeBoard has **no internet permission**. Android itself blocks every connection
 - **29 languages** and 21 layouts, including Urdu (phonetic and standard) and Roman Urdu; mix languages that share an alphabet without switching
 - **Emoji** (Unicode 17) with search, skin tones and recents, and emoticons
 - **Clipboard history** with pins, a **text editing** panel, and suggestions from your password manager in the strip
+- **New screenshots and copied pictures** above the keys, ready to send with a tap
 - **Themes**: colours from your wallpaper, 24 presets, or your own photo; key borders, number row and adjustable height
 - **One-handed, floating and split** modes
 - **Personal dictionary** with shortcuts, import and export; a **spell checker** for other apps
@@ -54,8 +55,8 @@ The engine is written in plain Kotlin and takes well under a millisecond per key
 You need JDK 17 or newer and the Android SDK.
 
 ```
-./gradlew :app:assembleDebug                            # debug APK
-./gradlew :engine:test :app:testDebugUnitTest           # tests
+./gradlew :app:assembleFullDebug                            # debug APK
+./gradlew :engine:test :app:testFullDebugUnitTest           # tests
 ```
 
 See [docs/RELEASING.md](docs/RELEASING.md) for signed builds and Google Play, and [docs/LANGUAGE_DATA.md](docs/LANGUAGE_DATA.md) for the language data and its sources.

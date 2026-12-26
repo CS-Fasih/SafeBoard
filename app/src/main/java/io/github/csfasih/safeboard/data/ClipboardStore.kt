@@ -13,7 +13,7 @@ import java.io.File
  * Clipboard history. Off by default. Unpinned clips disappear after an hour, pinned ones stay. Content
  * that apps mark as sensitive, such as passwords from a password manager, is never kept.
  */
-class ClipboardStore(private val context: Context, private val prefs: Prefs) {
+class ClipboardStore(private val context: Context, private val prefs: Prefs, private val images: RecentImages) {
     data class Clip(val text: String, val time: Long, val pinned: Boolean)
 
     private val file = File(context.filesDir, "clipboard.json")
@@ -38,7 +38,9 @@ class ClipboardStore(private val context: Context, private val prefs: Prefs) {
         val sensitive = clip.description.extras?.let {
             it.getBoolean(if (Build.VERSION.SDK_INT >= 33) ClipDescription.EXTRA_IS_SENSITIVE else "android.content.extra.IS_SENSITIVE", false)
         } ?: false
-        val text = clip.getItemAt(0).text?.toString()?.takeIf { it.isNotBlank() }
+        val first = clip.getItemAt(0)
+        first.uri?.let { if (!sensitive && prefs.clipboardSuggestion && clip.description.hasMimeType("image/*")) { fresh = null; images.copied(it); return } }
+        val text = first.text?.toString()?.takeIf { it.isNotBlank() }
         if (text == null || sensitive) {
             fresh = null
             onChange?.invoke()

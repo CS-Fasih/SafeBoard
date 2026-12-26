@@ -118,9 +118,9 @@ class KeyboardView(context: Context, private val popups: PopupLayer) : View(cont
     private fun radius(k: Key): Float {
         val h = k.bounds.height()
         return when (k.style) {
-            KeyStyle.LETTER -> minOf(dp(8f), h / 3)
-            KeyStyle.SPACE -> minOf(dp(8f), h / 3)
-            KeyStyle.SPECIAL -> if (k.code < 0 && k.code != Code.TEXT && k.bounds.width() > h * 0.95f) h / 2 else minOf(dp(8f), h / 3)
+            KeyStyle.LETTER, KeyStyle.SPACE -> minOf(dp(6f), h / 3)
+            // Only keys that change the page are pills.
+            KeyStyle.SPECIAL -> if (k.code == Code.SYMBOLS && k.label == "?123" && k.bounds.width() > h * 0.95f || k.code == Code.LETTERS) minOf(h, k.bounds.width()) / 2 else minOf(dp(6f), h / 3)
             KeyStyle.ACTION -> minOf(h, k.bounds.width()) / 2
         }
     }
@@ -130,7 +130,7 @@ class KeyboardView(context: Context, private val popups: PopupLayer) : View(cont
         val flat = !theme.borders
         val colour = when (k.style) {
             KeyStyle.ACTION -> theme.accent
-            KeyStyle.SPECIAL -> if (flat && k.code > 0) 0 else if (k.code == Code.SHIFT && shift.active && shift != ShiftState.AUTO) theme.accent else if (flat && k.code != Code.SYMBOLS && k.code != Code.LETTERS) 0 else theme.special
+            KeyStyle.SPECIAL -> if (flat && k.code > 0) 0 else if (k.code == Code.EMOJI || k.code == Code.LANGUAGE) { if (flat) 0 else theme.key } else if (flat && k.code != Code.SYMBOLS && k.code != Code.LETTERS) 0 else theme.special
             KeyStyle.SPACE -> if (flat) theme.divider else theme.key
             KeyStyle.LETTER -> if (flat) 0 else theme.key
         }
@@ -139,8 +139,8 @@ class KeyboardView(context: Context, private val popups: PopupLayer) : View(cont
             fill.color = theme.keyPressed
             canvas.drawRoundRect(b, r, r, fill)
         } else if (colour != 0) {
-            if (theme.borders && theme.image == null && !theme.dark && k.style == KeyStyle.LETTER) {
-                shadow.color = 0x24000000
+            if (theme.borders && theme.image == null) {
+                shadow.color = if (theme.dark) 0x38000000 else 0x33000000
                 canvas.drawRoundRect(b.left, b.top + dp(1f), b.right, b.bottom + dp(1f), r, r, shadow)
             }
             fill.color = colour
@@ -158,14 +158,14 @@ class KeyboardView(context: Context, private val popups: PopupLayer) : View(cont
         val icon = iconOf(k)
         val textColour = when (k.style) {
             KeyStyle.ACTION -> theme.onAccent
-            KeyStyle.SPECIAL -> if (k.code == Code.SHIFT && shift.active && shift != ShiftState.AUTO) theme.onAccent else theme.specialText
+            KeyStyle.SPECIAL -> if (k.code == Code.EMOJI || k.code == Code.LANGUAGE) theme.keyText else theme.specialText
             KeyStyle.SPACE -> theme.hint
             KeyStyle.LETTER -> theme.keyText
         }
         when {
             k.style == KeyStyle.ACTION && enterLabel != null -> drawText(canvas, enterLabel!!, b, textColour, minOf(dp(14f), b.height() * 0.3f), true)
             icon != 0 -> {
-                val size = minOf(dp(22f), b.height() * 0.5f)
+                val size = minOf(dp(when (k.code) { Code.DELETE -> 27f; Code.ENTER -> 26f; else -> 24f }), b.height() * 0.62f)
                 drawIcon(canvas, icon, b.centerX(), b.centerY(), size, textColour)
                 if (k.code == Code.SHIFT && shift == ShiftState.LOCKED) {
                     fill.color = textColour
@@ -174,22 +174,20 @@ class KeyboardView(context: Context, private val popups: PopupLayer) : View(cont
             }
             k.style == KeyStyle.SPACE -> drawText(canvas, spaceLabel, b, textColour, minOf(dp(13f), b.height() * 0.28f), false)
             k.code == Code.NUMPAD -> drawStacked(canvas, k.label, b, textColour)
-            k.code < 0 && k.code != Code.TEXT -> drawText(canvas, k.label, b, textColour, minOf(dp(15f), b.height() * 0.32f), true)
+            k.code < 0 && k.code != Code.TEXT -> drawText(canvas, k.label, b, textColour, minOf(dp(15f), b.height() * 0.37f), true)
             else -> {
-                val big = if (k.style == KeyStyle.SPECIAL) 0.42f else 0.45f
+                val big = 0.61f
                 drawText(canvas, k.label, b, textColour, minOf(dp(if (k.label.length > 1) 20f else 23f), b.height() * big), false)
             }
         }
         val hint = k.hint ?: return
-        if (hint == "menu") {
-            drawIcon(canvas, R.drawable.ic_sentiment_satisfied_alt, b.centerX(), b.top + b.height() * 0.24f, minOf(dp(11f), b.height() * 0.24f), theme.hint)
-        } else {
+        if (hint != "menu") {
             label.color = theme.hint
-            label.textSize = minOf(dp(10.5f), b.height() * 0.24f)
-            label.typeface = Typeface.DEFAULT
+            label.textSize = minOf(dp(10.3f), b.height() * 0.26f)
+            label.typeface = BOLD
             val long = hint.length > 1
             label.textAlign = if (long) Paint.Align.CENTER else Paint.Align.RIGHT
-            canvas.drawText(display(hint), if (long) b.centerX() else b.right - dp(4f), if (long) b.bottom - dp(6f) else b.top + label.textSize + dp(1f), label)
+            canvas.drawText(display(hint), if (long) b.centerX() else b.right - dp(2.5f), if (long) b.bottom - dp(6f) else b.top + label.textSize * 0.72f + dp(4f), label)
             label.textAlign = Paint.Align.CENTER
         }
     }
@@ -201,6 +199,7 @@ class KeyboardView(context: Context, private val popups: PopupLayer) : View(cont
     }
 
     private fun drawText(canvas: Canvas, text: String, b: RectF, colour: Int, size: Float, medium: Boolean) {
+        if (text.isEmpty()) return
         label.color = colour
         label.textSize = size
         label.typeface = if (medium) MEDIUM else REGULAR
@@ -554,6 +553,7 @@ class KeyboardView(context: Context, private val popups: PopupLayer) : View(cont
         const val TRAIL_MS = 320L
         const val TRAIL_PIECES = 6
         val REGULAR: Typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+        val BOLD: Typeface = Typeface.create("sans-serif", Typeface.BOLD)
         val MEDIUM: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     }
 }

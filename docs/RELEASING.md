@@ -16,10 +16,17 @@ Keep the `.jks` file and the password in a safe place, with a backup. Git ignore
 ## Build
 
 ```
-./gradlew :app:testDebugUnitTest :engine:test   # tests
-./gradlew :app:bundleRelease                     # app/build/outputs/bundle/release/app-release.aab, for Google Play
-./gradlew :app:assembleRelease                   # app/build/outputs/apk/release/app-release.apk, for direct installs
+./gradlew :app:testFullDebugUnitTest :engine:test   # tests
+./gradlew :app:bundlePlayRelease                 # app/build/outputs/bundle/playRelease/app-play-release.aab, for Google Play
+./gradlew :app:assembleFullRelease               # app/build/outputs/apk/full/release/app-full-release.apk, for direct installs
 ```
+
+## Two editions
+
+- **full** can suggest the screenshot you just took. That needs permission to read photos.
+- **play** is the same app without that permission. Google Play [restricts it](https://support.google.com/googleplay/android-developer/answer/14115180) to apps that need broad photo access for their core purpose, and a keyboard is unlikely to qualify. Pictures and screenshots you copy are still suggested, because the clipboard needs no permission.
+
+To try for approval anyway, move the permissions from `app/src/full/AndroidManifest.xml` to `app/src/main/AndroidManifest.xml` and fill in the declaration in the Play Console.
 
 Raise `versionCode` in `app/build.gradle.kts` for every upload to Google Play.
 

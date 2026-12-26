@@ -195,12 +195,10 @@ object KeyboardBuilder {
                 popups.add(hint)
                 if (language.digits != null) popups.add((if (native == null) language.digits[digit - '0'] else digit).toString())
             }
-        } else if (c.symbolHints && row > 0) {
-            Layouts.symbolHints.getOrNull(row)?.getOrNull(index)?.let { s ->
-                hint = localise(s, language).toString()
-                popups.add(hint)
-            }
         }
+        // Symbols are always one long press away; they come first only when the key shows them.
+        val symbol = if (row > 0) Layouts.symbolHints.getOrNull(row)?.getOrNull(index)?.let { localise(it, language).toString() } else null
+        if (c.symbolHints && symbol != null) { hint = symbol; popups.add(symbol) }
         val variants = StringBuilder()
         val own = layout.popups[first]
         if (own != null) variants.append(own)
@@ -211,6 +209,7 @@ object KeyboardBuilder {
             val s = if (c.shifted && language.hasCase) upper(v, language) else v
             if (s != shown) popups.add(s)
         }
+        if (symbol != null) popups.add(symbol)
         if (hint == null && alternate != null && !c.shifted) hint = alternate
         val code = if (shown.length == 1) shown[0].code else Code.TEXT
         return Key(code, shown, shown, KeyStyle.LETTER, hint, popups.toList(), row).also { it.letter = isLetter }

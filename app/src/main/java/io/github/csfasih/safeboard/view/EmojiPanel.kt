@@ -258,6 +258,7 @@ class EmojiPanel(context: Context, private val prefs: Prefs, private val theme: 
         val y = maxOf(0, anchor.top - size - dp(10f))
         body.addView(box, frame(width, size + dp(8f)).apply { leftMargin = x; topMargin = y })
         tones = box
+        box.enter(y = 8f, duration = Motion.QUICK)
     }
 
     private fun hideTones() {

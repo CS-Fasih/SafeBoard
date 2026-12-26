@@ -93,6 +93,7 @@ class PopupLayer(context: Context) : View(context) {
         val startX = k.centerX()
         current = items.indices.minByOrNull { i -> items[i].rect.let { r -> Math.abs(r.centerX() - startX) + (panel.bottom - r.bottom) } } ?: 0
         if (!menu) current = 0
+        opening.start()
         invalidate()
     }
 
@@ -120,6 +121,13 @@ class PopupLayer(context: Context) : View(context) {
     }
 
     fun selected(): String? = items.getOrNull(current)?.value
+
+    private var openness = 1f
+    private val opening = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+        duration = 130
+        interpolator = Motion.decelerate
+        addUpdateListener { openness = it.animatedValue as Float; invalidate() }
+    }
 
     private val hider = Runnable { hide() }
 
@@ -150,6 +158,9 @@ class PopupLayer(context: Context) : View(context) {
             canvas.drawText(label, previewRect.centerX(), previewRect.centerY() - (text.descent() + text.ascent()) / 2, text)
         }
         if (items.isEmpty()) return
+        val layer = canvas.saveLayerAlpha(null, (255 * openness).toInt())
+        val size = 0.88f + 0.12f * openness
+        canvas.scale(size, size, items[0].rect.centerX(), panel.bottom)
         box(canvas, panel, t, dp(14f))
         items.forEachIndexed { i, item ->
             val chosen = i == current
@@ -172,6 +183,7 @@ class PopupLayer(context: Context) : View(context) {
                 canvas.drawText(item.label, item.rect.centerX(), item.rect.centerY() - (text.descent() + text.ascent()) / 2, text)
             }
         }
+        canvas.restoreToCount(layer)
     }
 
     private fun box(canvas: Canvas, r: RectF, t: KeyboardTheme, radius: Float) {
